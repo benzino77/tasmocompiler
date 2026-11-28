@@ -1,3 +1,4 @@
+import styles from '../../styles/styles';
 import React, { Component } from 'react';
 import PropTypes from 'prop-types';
 import TextField from '@mui/material/TextField';
@@ -14,7 +15,7 @@ class MessageBox extends Component {
   }
 
   render() {
-    const { classes, compileMessages } = this.props;
+    const { compileMessages } = this.props;
 
     return (
       <TextField
@@ -24,25 +25,18 @@ class MessageBox extends Component {
         multiline
         minRows={9}
         maxRows={9}
-        className={classes.compileMessagesBox}
+        sx={styles.compileMessagesBox}
         value={compileMessages}
         variant='outlined'
         margin='normal'
         inputRef={this.messageBoxElement}
-        InputProps={{
-          classes: {
-            input: classes.inputFont,
-          },
-          readOnly: true,
-        }}
+        slotProps={{ input: { sx: styles.inputFont, readOnly: true } }}
       />
     );
   }
 }
 
 MessageBox.propTypes = {
-  // classes: PropTypes.object.isRequired,
-  classes: PropTypes.oneOfType([PropTypes.object]).isRequired,
   compileMessages: PropTypes.string.isRequired,
 };
 

@@ -1,3 +1,5 @@
+import Box from '@mui/material/Box';
+import styles from '../../styles/styles';
 import React, { Component } from 'react';
 import PropTypes from 'prop-types';
 import Step from '@mui/material/Step';
@@ -75,13 +77,13 @@ class SourceStep extends Component {
   }
 
   render() {
-    const { classes, nextHandler, ...other } = this.props;
+    const { nextHandler, ...other } = this.props;
 
     const { isRepo, message, cloning, gettingTags } = this.state;
 
     return (
       <Step {...other}>
-        <StepLabel error={message.length > 0 && other.active} classes={{ label: classes.stepLabel }}>
+        <StepLabel error={message.length > 0 && other.active} sx={styles.stepLabel}>
           <FormattedMessage id='stepSourceTitle' />
         </StepLabel>
         <StepContent>
@@ -94,24 +96,23 @@ class SourceStep extends Component {
               <FormattedMessage id='stepSourceDescDownload' />
             </Typography>
           )}
-          <div className={classes.actionsContainer}>
-            <div className={classes.wrapper}>
+          <Box sx={styles.actionsContainer}>
+            <Box sx={styles.wrapper}>
               <Button
                 disabled={cloning || gettingTags}
                 variant='contained'
                 color='primary'
                 onClick={this.handleClonePull}
-                // className={classes.button}
               >
                 {isRepo ? <FormattedMessage id='btnRefreshSrc' /> : <FormattedMessage id='btnDownloadSrc' />}
               </Button>
-              {cloning && <CircularProgress size={24} className={classes.buttonProgress} />}
-            </div>
-            <div className={classes.wrapper}>
+              {cloning && <CircularProgress size={24} sx={styles.buttonProgress} />}
+            </Box>
+            <Box sx={styles.wrapper}>
               <NextButton disabled={!isRepo || cloning || gettingTags} onClick={this.handleNext} />
-              {gettingTags && <CircularProgress size={24} className={classes.buttonProgress} />}
-            </div>
-          </div>
+              {gettingTags && <CircularProgress size={24} sx={styles.buttonProgress} />}
+            </Box>
+          </Box>
           {message && (
             <Typography color='error' variant='subtitle1'>
               Error:
@@ -125,7 +126,6 @@ class SourceStep extends Component {
 }
 
 SourceStep.propTypes = {
-  classes: PropTypes.oneOfType([PropTypes.object]).isRequired,
   nextHandler: PropTypes.func.isRequired,
 };
 

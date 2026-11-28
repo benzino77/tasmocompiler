@@ -74,14 +74,19 @@ Then point your browser to http://localhost:8080
 
 ##### Less easy way
 
-1. Install `NodeJS` and `Python 3.6.x` or later
-2. Install [`yarn`](https://yarnpkg.com/en/docs/install)
-3. Install [`platformio`](https://docs.platformio.org/en/latest/installation.html)
-4. Clone/download the repository from github and change directory to the cloned repo
-5. run `yarn install`
-6. run `yarn build`
+1. Install Node.js 22 (22.22.2 or newer, with the latest patch selected by `.nvmrc`) and Python 3
+2. Install [`platformio`](https://docs.platformio.org/en/latest/installation.html)
+3. Clone/download the repository from github and change directory to the cloned repo
+4. With [nvm](https://github.com/nvm-sh/nvm), run `nvm install` and `nvm use` from the repository directory
+5. run `npm ci`
+6. run `npm run build`
 7. run `node server/app.js`
 8. point your browser to http://localhost:3000
+
+##### Development
+
+For local development, testing and dependency updates, see the
+[development guide](docs/DEVELOPMENT.md).
 
 #### How to use "Custom parameters"?
 

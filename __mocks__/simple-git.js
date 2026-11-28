@@ -107,4 +107,4 @@ git.__setLocalBranches = __setLocalBranches;
 git.__setGitCheckoutBranchReject = __setGitCheckoutBranchReject;
 git.__setGitCheckoutReject = __setGitCheckoutReject;
 
-module.exports = git;
+module.exports = { simpleGit: git };

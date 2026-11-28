@@ -1,3 +1,5 @@
+import Box from '@mui/material/Box';
+import styles from '../../styles/styles';
 import React, { Component } from 'react';
 import PropTypes from 'prop-types';
 import Step from '@mui/material/Step';
@@ -94,7 +96,7 @@ class WifiStep extends Component {
   }
 
   render() {
-    const { classes, backHandler, nextHandler, ...other } = this.props;
+    const { backHandler, nextHandler, ...other } = this.props;
 
     const {
       STA_SSID1,
@@ -109,26 +111,26 @@ class WifiStep extends Component {
 
     return (
       <Step {...other}>
-        <StepLabel classes={{ label: classes.stepLabel }}>
+        <StepLabel sx={styles.stepLabel}>
           <FormattedMessage id='stepWifiConfTitle' />
         </StepLabel>
         <StepContent>
           <Typography>
             <FormattedMessage id='stepWifiConfDesc' />
           </Typography>
-          <form noValidate autoComplete='off'>
-            <div className={classes.actionsContainer}>
+          <Box component='form' noValidate autoComplete='off'>
+            <Box sx={styles.actionsContainer}>
               <TextFieldComponent
                 name='STA_SSID1'
                 label={<FormattedMessage id='stepWifiConfSSID' />}
-                classes={classes}
+
                 value={STA_SSID1}
                 onChange={this.handleChange}
               />
               <TextFieldComponent
                 name='STA_PASS1'
                 label={<FormattedMessage id='stepWifiConfPassword' />}
-                classes={classes}
+
                 type={showPassword ? 'text' : 'password'}
                 value={STA_PASS1}
                 onChange={this.handleChange}
@@ -146,8 +148,8 @@ class WifiStep extends Component {
                   ),
                 }}
               />
-            </div>
-            <div className={classes.checkboxContainer}>
+            </Box>
+            <Box sx={styles.checkboxContainer}>
               <FormControlLabel
                 control={
                   <Checkbox
@@ -159,52 +161,52 @@ class WifiStep extends Component {
                 }
                 label={<FormattedMessage id='stepWifiConfStaticIP' />}
               />
-            </div>
+            </Box>
 
             {staticIPEnabled && (
-              <div className={classes.actionsContainer}>
+              <Box sx={styles.actionsContainer}>
                 <TextFieldComponent
                   name='WIFI_IP_ADDRESS'
                   label={<FormattedMessage id='stepWifiConfIP' />}
-                  classes={classes}
+
                   value={WIFI_IP_ADDRESS}
                   onChange={this.handleChange}
                 />
                 <TextFieldComponent
                   name='WIFI_SUBNETMASK'
                   label={<FormattedMessage id='stepWifiConfMask' />}
-                  classes={classes}
+
                   value={WIFI_SUBNETMASK}
                   onChange={this.handleChange}
                 />
                 <TextFieldComponent
                   name='WIFI_GATEWAY'
                   label={<FormattedMessage id='stepWifiConfGateway' />}
-                  classes={classes}
+
                   value={WIFI_GATEWAY}
                   onChange={this.handleChange}
                 />
                 <TextFieldComponent
                   name='WIFI_DNS'
                   label={<FormattedMessage id='stepWifiConfDNS' />}
-                  classes={classes}
+
                   value={WIFI_DNS}
                   onChange={this.handleChange}
                 />
-              </div>
+              </Box>
             )}
-          </form>
-          <div className={classes.actionsContainer}>
-            <div className={classes.wrapper}>
+          </Box>
+          <Box sx={styles.actionsContainer}>
+            <Box sx={styles.wrapper}>
               <BackButton disabled={false} onClick={this.handleBack} />
-            </div>
-            <div className={classes.wrapper}>
+            </Box>
+            <Box sx={styles.wrapper}>
               <ClearButton disabled={false} onClick={this.handleClear} />
-            </div>
-            <div className={classes.wrapper}>
+            </Box>
+            <Box sx={styles.wrapper}>
               <NextButton disabled={false} onClick={this.handleNext} />
-            </div>
-          </div>
+            </Box>
+          </Box>
         </StepContent>
       </Step>
     );
@@ -212,7 +214,6 @@ class WifiStep extends Component {
 }
 
 WifiStep.propTypes = {
-  classes: PropTypes.oneOfType([PropTypes.object]).isRequired,
   nextHandler: PropTypes.func.isRequired,
   backHandler: PropTypes.func.isRequired,
 };

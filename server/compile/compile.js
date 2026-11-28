@@ -245,7 +245,10 @@ const compileCode = async (socket, data) => {
       async: true,
     });
 
-    child.on('exit', (code, signal) => {
+    let finished = false;
+    function finish(code) {
+      if (finished) return;
+      finished = true;
       const message = `Finished. Exit code: ${code}.\n`;
       socket.emit('message', outputMessages.join(''));
       socket.emit('message', message);
@@ -253,6 +256,13 @@ const compileCode = async (socket, data) => {
         ok: code === 0,
       });
       debug(message);
+    }
+
+    // close follows drained stdio; exit can arrive before the final output.
+    child.once('close', finish);
+    child.once('error', (error) => {
+      outputMessages.push(`${error.message}\n`);
+      finish(null);
     });
 
     child.stderr.on('data', (stderrData) => {

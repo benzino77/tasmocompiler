@@ -1,5 +1,4 @@
 const express = require('express');
-const bodyParser = require('body-parser');
 const path = require('path');
 const _ = require('lodash');
 const debug = require('debug')('server');
@@ -22,11 +21,11 @@ io.on('connection', (socket) => {
   socket.emit('message', 'Welcome stranger!\n');
 });
 
-app.use(bodyParser.json());
-// handle bodyParser error
+app.use(express.json());
+// Keep the API error response and stop dispatch after a parser failure.
 app.use((err, req, res, next) => {
   if (err) {
-    res.status(400).send({ ok: false, message: 'Wrong JSON data passed.' });
+    return res.status(400).send({ ok: false, message: 'Wrong JSON data passed.' });
   }
   next();
 });
@@ -89,22 +88,28 @@ app.post('/api/v1/compile', (req, res) => {
 });
 
 app.get('/download/:fileName', (req, res) => {
-  if (req.params.fileName === 'platformio_override.ini') {
+  const { fileName } = req.params;
+  // This route accepts one filename, never a decoded path.
+  if (fileName === '.' || fileName === '..' || /[/\\\0]/.test(fileName)) {
+    return res.status(400).send({ ok: false, message: 'Invalid download filename.' });
+  }
+
+  if (fileName === 'platformio_override.ini') {
     res.download(userPlatformioOverrideIni);
     return;
   }
 
-  if (req.params.fileName === 'user_config_override.h') {
+  if (fileName === 'user_config_override.h') {
     res.download(userConfigOvewrite);
     return;
   }
 
-  if (req.params.fileName === tasmotaMinimalBinary.split('/').pop()) {
+  if (fileName === tasmotaMinimalBinary.split('/').pop()) {
     res.download(tasmotaMinimalBinary);
     return;
   }
 
-  const firmwareFile = path.resolve(tasmotaRepo, `build_output/firmware/${req.params.fileName}`);
+  const firmwareFile = path.resolve(tasmotaRepo, `build_output/firmware/${fileName}`);
   res.download(firmwareFile);
 });
 

@@ -1,3 +1,5 @@
+import Box from '@mui/material/Box';
+import styles from '../../styles/styles';
 import React, { Component } from 'react';
 import PropTypes from 'prop-types';
 import Typography from '@mui/material/Typography';
@@ -21,48 +23,48 @@ class DownloadLinks extends Component {
   }
 
   render() {
-    const { classes, features } = this.props;
+    const { features } = this.props;
     const isEsp8266 = features.board.chip_type === 'esp8266';
     const isEsp32 = features.board.chip_type === 'esp32';
     const envPath = features.board.platformio_env_name;
 
     return (
-      <div ref={this.downloadLinksElement}>
-        <div className={classes.donationLinks}>
+      <Box ref={this.downloadLinksElement}>
+        <Box sx={styles.donationLinks}>
           <Typography>If TasmoCompiler is useful to You, please consider supporting the project:</Typography>
           <a href='https://ko-fi.com/benzino77' target='_blank' rel='noopener noreferrer'>
-            <img src='img/kofi.svg' alt='ko-fi' className={classes.donationImage} />
+            <Box component='img' src='img/kofi.svg' alt='ko-fi' sx={styles.donationImage} />
           </a>
           <a href='https://github.com/sponsors/benzino77' target='_blank' rel='noopener noreferrer'>
-            <img src='img/github.svg' alt='github sponsor' className={classes.donationImage} />
+            <Box component='img' src='img/github.svg' alt='github sponsor' sx={styles.donationImage} />
           </a>
           <a href='https://paypal.me/tasmocompiler' target='_blank' rel='noopener noreferrer'>
-            <img src='img/paypal.svg' alt='paypal' className={classes.donationImage} />
+            <Box component='img' src='img/paypal.svg' alt='paypal' sx={styles.donationImage} />
           </a>
-        </div>
+        </Box>
 
-        <Typography variant='caption' className={classes.links}>
+        <Typography variant='caption' sx={styles.links}>
           <FormattedMessage id='stepDownload' />
         </Typography>
-        <div className={classes.links}>
+        <Box sx={styles.links}>
           <Button
             variant='contained'
             color='primary'
             href={`/download/${envPath}.bin`}
-            className={classes.downloadButtons}
+            sx={styles.downloadButtons}
           >
             firmware.bin
-            <CloudDownloadIcon className={classes.rightIcon} />
+            <CloudDownloadIcon sx={styles.rightIcon} />
           </Button>
           {isEsp8266 && (
             <Button
               variant='contained'
               color='primary'
               href={`/download/${envPath}.bin.gz`}
-              className={classes.downloadButtons}
+              sx={styles.downloadButtons}
             >
               firmware.bin.gz
-              <CloudDownloadIcon className={classes.rightIcon} />
+              <CloudDownloadIcon sx={styles.rightIcon} />
             </Button>
           )}
           {isEsp32 && (
@@ -70,38 +72,37 @@ class DownloadLinks extends Component {
               variant='contained'
               color='primary'
               href={`/download/${envPath}.factory.bin`}
-              className={classes.downloadButtons}
+              sx={styles.downloadButtons}
             >
               firmware.factory.bin
-              <CloudDownloadIcon className={classes.rightIcon} />
+              <CloudDownloadIcon sx={styles.rightIcon} />
             </Button>
           )}
           <Button
             variant='contained'
             color='primary'
             href='/download/platformio_override.ini'
-            className={classes.downloadButtons}
+            sx={styles.downloadButtons}
           >
             platformio_override.ini
-            <CloudDownloadIcon className={classes.rightIcon} />
+            <CloudDownloadIcon sx={styles.rightIcon} />
           </Button>
           <Button
             variant='contained'
             color='primary'
             href='/download/user_config_override.h'
-            className={classes.downloadButtons}
+            sx={styles.downloadButtons}
           >
             user_config_override.h
-            <CloudDownloadIcon className={classes.rightIcon} />
+            <CloudDownloadIcon sx={styles.rightIcon} />
           </Button>
-        </div>
-      </div>
+        </Box>
+      </Box>
     );
   }
 }
 
 DownloadLinks.propTypes = {
-  classes: PropTypes.oneOfType([PropTypes.object]).isRequired,
   features: PropTypes.oneOfType([PropTypes.object]).isRequired,
 };
 

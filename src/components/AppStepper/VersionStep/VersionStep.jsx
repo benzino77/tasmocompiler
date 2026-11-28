@@ -1,10 +1,11 @@
+import Box from '@mui/material/Box';
+import styles from '../../../styles/styles';
 import React, { Component } from 'react';
 import PropTypes from 'prop-types';
 import Step from '@mui/material/Step';
 import StepLabel from '@mui/material/StepLabel';
 import StepContent from '@mui/material/StepContent';
 import Typography from '@mui/material/Typography';
-import Box from '@mui/material/Box';
 import CircularProgress from '@mui/material/CircularProgress';
 import { FormattedMessage } from 'react-intl';
 
@@ -54,25 +55,25 @@ class VersionStep extends Component {
   render() {
     const { message, tasmotaVersion, MY_LANGUAGE } = this.state;
 
-    const { classes, backHandler, repoTags, compiling, compileHandler, ...other } = this.props;
+    const { backHandler, repoTags, compiling, compileHandler, ...other } = this.props;
 
     return (
       <Step {...other}>
-        <StepLabel error={message.length > 0 && other.active} classes={{ label: classes.stepLabel }}>
+        <StepLabel error={message.length > 0 && other.active} sx={styles.stepLabel}>
           <FormattedMessage id='stepVersionTitle' />
         </StepLabel>
         <StepContent>
           <Typography>
             <FormattedMessage id='stepVersionDesc' />
           </Typography>
-          <form className={classes.actionsContainer} autoComplete='off'>
+          <Box component='form' sx={styles.actionsContainer} autoComplete='off'>
             <VersionSelector
               items={repoTags}
               name='tasmotaVersion'
               value={tasmotaVersion}
               label={<FormattedMessage id='stepVersionTasmota' />}
               onChange={this.handleChange}
-              classes={classes}
+
             />
             <VersionSelector
               items={tasmotaGUILanguages}
@@ -80,19 +81,19 @@ class VersionStep extends Component {
               value={MY_LANGUAGE}
               label={<FormattedMessage id='stepVersionLanguage' />}
               onChange={this.handleChange}
-              classes={classes}
+
               preselectedTasmotaGUILanguage={preselectedTasmotaGUILanguage}
             />
-          </form>
-          <div className={classes.actionsContainer}>
-            <div className={classes.wrapper}>
+          </Box>
+          <Box sx={styles.actionsContainer}>
+            <Box sx={styles.wrapper}>
               <BackButton disabled={compiling} onClick={this.handleBack} />
-            </div>
-            <div className={classes.wrapper}>
+            </Box>
+            <Box sx={styles.wrapper}>
               <CompileButton disabled={compiling} onClick={this.handleCompile} />
-              {compiling && <CircularProgress size={24} className={classes.buttonProgress} />}
-            </div>
-          </div>
+              {compiling && <CircularProgress size={24} sx={styles.buttonProgress} />}
+            </Box>
+          </Box>
           {message && (
             <Typography color='error' variant='subtitle1'>
               Error:
@@ -106,7 +107,6 @@ class VersionStep extends Component {
 }
 
 VersionStep.propTypes = {
-  classes: PropTypes.oneOfType([PropTypes.object]).isRequired,
   repoTags: PropTypes.oneOfType([PropTypes.array]).isRequired,
   compiling: PropTypes.bool.isRequired,
   compileHandler: PropTypes.func.isRequired,

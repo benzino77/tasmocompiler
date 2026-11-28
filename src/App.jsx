@@ -1,7 +1,6 @@
+import Box from '@mui/material/Box';
 import React, { Component } from 'react';
-import PropTypes from 'prop-types';
 import { ThemeProvider, createTheme } from '@mui/material/styles';
-import { withStyles } from '@mui/styles';
 import Stepper from '@mui/material/Stepper';
 import io from 'socket.io-client';
 import { IntlProvider } from 'react-intl';
@@ -150,8 +149,6 @@ class App extends Component {
   };
 
   render() {
-    const { classes } = this.props;
-
     const { activeStep, tags, compiling, showMessageBox, showDownloadLinks, compileMessages, tcGUILanguage, ...other } =
       this.state;
 
@@ -164,9 +161,9 @@ class App extends Component {
       <ThemeProvider theme={theme}>
         <StyledEngineProvider injectFirst>
           <IntlProvider locale={tcGUILanguage} messages={allMessages[tcGUILanguage]['source']}>
-            <div className={classes.root}>
+            <Box sx={styles.root}>
               <TopAppBar {...this.props} locale={tcGUILanguage} changeLanguage={this.changeLanguage} />
-              <Stepper activeStep={activeStep} orientation='vertical' className={classes.stepper}>
+              <Stepper activeStep={activeStep} orientation='vertical' sx={styles.stepper}>
                 <SourceStep {...this.props} nextHandler={this.handleNext} key={1} />
                 <WifiStep {...this.props} {...bnHandlersProps} key={2} />
                 <FeaturesStep {...this.props} {...bnHandlersProps} key={3} />
@@ -182,7 +179,7 @@ class App extends Component {
               </Stepper>
               {showMessageBox && <MessageBox {...this.props} compileMessages={compileMessages} />}
               {showDownloadLinks && <DownloadLinks {...this.props} features={other.features} />}
-            </div>
+            </Box>
           </IntlProvider>
         </StyledEngineProvider>
       </ThemeProvider>
@@ -190,8 +187,4 @@ class App extends Component {
   }
 }
 
-App.propTypes = {
-  classes: PropTypes.oneOfType([PropTypes.object]).isRequired,
-};
-
-export default withStyles(styles(theme))(App);
+export default App;

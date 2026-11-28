@@ -1,4 +1,4 @@
-const helpers = jest.genMockFromModule('../helpers');
+const helpers = jest.createMockFromModule('../helpers');
 let version = '100';
 
 function __setReturnVersion(v) {
