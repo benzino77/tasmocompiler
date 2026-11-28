@@ -3,6 +3,7 @@ import React, { Component } from 'react';
 import { ThemeProvider, createTheme } from '@mui/material/styles';
 import Stepper from '@mui/material/Stepper';
 import io from 'socket.io-client';
+import { CompilationClient, readCompilationSession } from './compilationClient';
 import { IntlProvider } from 'react-intl';
 
 import styles from './styles/styles';
@@ -50,17 +51,18 @@ const theme = createTheme({
 class App extends Component {
   constructor(props) {
     super(props);
+    const previousCompilation = readCompilationSession();
     this.state = {
-      activeStep: 0,
-      tags: [],
-      compiling: false,
-      showMessageBox: false,
+      activeStep: previousCompilation ? 4 : 0,
+      tags: previousCompilation?.configuration?.tags || [],
+      compiling: Boolean(previousCompilation),
+      showMessageBox: Boolean(previousCompilation),
       showDownloadLinks: false,
-      compileMessages: '',
-      features: {},
-      network: {},
-      version: {},
-      customParams: '',
+      compileMessages: previousCompilation?.log || '',
+      features: previousCompilation?.features || {},
+      network: previousCompilation?.configuration?.network || {},
+      version: previousCompilation?.version || {},
+      customParams: previousCompilation?.configuration?.customParams || '',
       tcGUILanguage,
     };
     this.handleNext = this.handleNext.bind(this);
@@ -70,20 +72,13 @@ class App extends Component {
   }
 
   componentDidMount() {
-    const socket = io();
-    socket.on('message', (data) => {
-      this.setState((state) => {
-        let newMessages = state.compileMessages;
-        newMessages = `${newMessages}${data}`;
-        return { compileMessages: newMessages };
-      });
-    });
-
-    socket.on('finished', (data) => {
-      this.setState({ compiling: false, showDownloadLinks: data.ok });
-    });
+    this.compilation = new CompilationClient(io(), (update) => this.setState(update));
 
     this.changeLanguage(this.state.tcGUILanguage);
+  }
+
+  componentWillUnmount() {
+    this.compilation.dispose();
   }
 
   handleNext = (data) => {
@@ -103,8 +98,6 @@ class App extends Component {
   };
 
   handleCompile = (data) => {
-    const uri = '/api/v1/compile';
-
     this.setState(
       {
         compiling: true,
@@ -114,26 +107,8 @@ class App extends Component {
         ...data,
       },
       () => {
-        const { compiling, showMessageBox, message, activeStep, tags, compileMessages, ...postData } = this.state;
-
-        fetch(uri, {
-          method: 'POST',
-          body: JSON.stringify(postData),
-          headers: { 'Content-Type': 'application/json' },
-        })
-          .then((res) => res.json())
-          .then((json) => {
-            if (!json.ok) {
-              this.setState((state) => {
-                let newMessages = state.compileMessages;
-                newMessages = `${newMessages}${json.message}`;
-                return { compileMessages: newMessages, compiling: false };
-              });
-            }
-          })
-          .catch((error) => {
-            this.setState({ compileMessages: error.message, compiling: false });
-          });
+        const { network, features, version, customParams, tags } = this.state;
+        this.compilation.start({ network, features, version, customParams, tags });
       }
     );
   };
@@ -171,6 +146,7 @@ class App extends Component {
                 <VersionStep
                   {...this.props}
                   repoTags={tags}
+                  initialVersion={this.state.version}
                   backHandler={this.handleBack}
                   compileHandler={this.handleCompile}
                   compiling={compiling}

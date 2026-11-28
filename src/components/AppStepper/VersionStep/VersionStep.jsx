@@ -22,6 +22,7 @@ class VersionStep extends Component {
       tasmotaVersion: 'development',
       MY_LANGUAGE: preselectedTasmotaGUILanguage,
       message: '',
+      ...props.initialVersion,
     };
 
     this.handleChange = this.handleChange.bind(this);
@@ -55,7 +56,7 @@ class VersionStep extends Component {
   render() {
     const { message, tasmotaVersion, MY_LANGUAGE } = this.state;
 
-    const { backHandler, repoTags, compiling, compileHandler, ...other } = this.props;
+    const { backHandler, repoTags, compiling, compileHandler, initialVersion, ...other } = this.props;
 
     return (
       <Step {...other}>

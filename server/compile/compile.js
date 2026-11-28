@@ -1,7 +1,5 @@
-const shell = require('shelljs');
+const { spawn } = require('node:child_process');
 const fs = require('fs-extra');
-const path = require('path');
-const _ = require('lodash');
 const debug = require('debug')('compile');
 
 const { switchToBranch } = require('../git/git');
@@ -121,9 +119,14 @@ const getFeaturePlatformioEntries = (data) => {
   return platformioEntries;
 };
 
-const prepareFiles = async (socket, data) => {
+const throwIfCancelled = (signal) => {
+  if (signal?.aborted) throw new Error('Compilation cancelled.');
+};
+
+const prepareFiles = async (socket, data, signal) => {
   const { network, features, version, customParams } = data;
   await switchToBranch(data.version.tasmotaVersion);
+  throwIfCancelled(signal);
 
   // user_config_override.h file
   const userDefinesNetwork = createUserDefines(network);
@@ -147,6 +150,8 @@ const prepareFiles = async (socket, data) => {
   } catch (e) {
     throw new Error(`Cannot write to ${userConfigOvewrite}: ${e}`);
   }
+
+  throwIfCancelled(signal);
 
   // platformio.ini file
   const featurePlatformioEntries = getFeaturePlatformioEntries(features);
@@ -196,92 +201,125 @@ const prepareFiles = async (socket, data) => {
   }
 };
 
-const compileCode = async (socket, data) => {
+// The job manager owns buffering and transport. This layer only streams process
+// output and does not resolve until preparation/process cleanup has completed.
+const compileCode = async (socket, data, { signal } = {}) => {
+  const output = (text) => {
+    socket.emit('message', text);
+    debug(text);
+  };
+
   try {
-    await prepareFiles(socket, data);
-    const cdRet = shell.cd(tasmotaRepo);
-    let outputMessages = [];
-    let lastEmmit = 0;
+    throwIfCancelled(signal);
+    await prepareFiles(socket, data, signal);
+    throwIfCancelled(signal);
 
-    const MAX_MESSAGE_BUFFER_SIZE = 2;
-    let bufferSize = 0.1; // starting buffer size
-    const bufferSizeIncrement = 0.1;
+    await new Promise((resolve) => {
+      const child = spawn('pio', ['run'], {
+        cwd: tasmotaRepo,
+        detached: process.platform !== 'win32',
+        stdio: ['ignore', 'pipe', 'pipe'],
+      });
+      let closed = false;
+      let finished = false;
+      let failed = false;
+      let cancelled = false;
+      let exitCode = null;
+      let stopping = false;
+      let killTimer;
 
-    const MAX_EMIT_DELAY = 220;
-    let emitDelay = 10; // starting emit delay
-    const emitDelayIncrement = 5;
+      const finish = () => {
+        if (!closed || stopping || finished) return;
+        finished = true;
+        clearTimeout(killTimer);
+        signal?.removeEventListener('abort', cancel);
+        output(cancelled ? 'Compilation cancelled.\n' : `Finished. Exit code: ${exitCode}.\n`);
+        socket.emit('finished', {
+          ok: !cancelled && !failed && exitCode === 0,
+          ...(cancelled ? { cancelled: true } : {}),
+        });
+        resolve();
+      };
 
-    function emitBuffer() {
-      if (outputMessages.length >= bufferSize && Date.now() - lastEmmit >= emitDelay) {
-        let messageToEmit;
-        if (bufferSize <= 1) {
-          messageToEmit = outputMessages.shift();
-        } else {
-          messageToEmit = outputMessages.slice(0, Math.floor(bufferSize)).join('');
-          outputMessages = outputMessages.slice(Math.floor(bufferSize));
+      const signalGroup = (name) => {
+        try {
+          process.kill(-child.pid, name);
+          return true;
+        } catch (error) {
+          if (error.code !== 'ESRCH') output(`Cannot stop compiler process group: ${error.message}\n`);
+          return error.code !== 'ESRCH';
         }
+      };
 
-        socket.emit('message', messageToEmit);
-        // increment buffer size
-        if (bufferSize < MAX_MESSAGE_BUFFER_SIZE) bufferSize += bufferSizeIncrement;
-        // increment delay
-        if (emitDelay < MAX_EMIT_DELAY) emitDelay += emitDelayIncrement;
-        lastEmmit = Date.now();
+      const groupExists = () => {
+        try {
+          process.kill(-child.pid, 0);
+          return true;
+        } catch (error) {
+          return error.code !== 'ESRCH';
+        }
+      };
+
+      const cancel = () => {
+        if (cancelled || finished) return;
+        cancelled = true;
+        if (!child.pid) return; // Failed spawn still emits close.
+        stopping = true;
+        if (process.platform === 'win32') {
+          // taskkill includes toolchain descendants, unlike child.kill().
+          const killer = spawn('taskkill', ['/pid', String(child.pid), '/T', '/F'], {
+            windowsHide: true,
+            stdio: 'ignore',
+          });
+          killer.once('error', (error) => output(`Cannot stop compiler process tree: ${error.message}\n`));
+          killer.once('close', () => {
+            stopping = false;
+            finish();
+          });
+          return;
+        }
+        if (!signalGroup('SIGTERM')) {
+          stopping = false;
+          finish();
+          return;
+        }
+        // The PIO parent can exit before a compiler that ignores SIGTERM.
+        // Keep the job occupied through escalation even if parent close arrives.
+        killTimer = setTimeout(() => {
+          signalGroup('SIGKILL');
+          stopping = false;
+          finish();
+        }, 2000);
+      };
+
+      for (const stream of [child.stdout, child.stderr]) {
+        // Readable's decoder preserves UTF-8 characters split across chunks.
+        stream.setEncoding('utf8');
+        stream.on('data', output);
       }
-    }
-
-    if (cdRet.code !== 0) {
-      socket.emit('message', cdRet.stderr);
-      socket.emit('finished', {
-        status: cdRet.code,
-        message: cdRet.stderr,
+      child.once('error', (error) => {
+        failed = true;
+        output(`${error.message}\n`);
       });
-      debug(cdRet.stderr);
-      return;
-    }
-
-    const child = shell.exec('pio run', {
-      silent: true,
-      async: true,
-    });
-
-    let finished = false;
-    function finish(code) {
-      if (finished) return;
-      finished = true;
-      const message = `Finished. Exit code: ${code}.\n`;
-      socket.emit('message', outputMessages.join(''));
-      socket.emit('message', message);
-      socket.emit('finished', {
-        ok: code === 0,
+      // close follows drained stdio; exit can precede the final output.
+      child.once('close', (code) => {
+        closed = true;
+        exitCode = code;
+        if (cancelled && stopping && process.platform !== 'win32' && !groupExists()) {
+          clearTimeout(killTimer);
+          stopping = false;
+        }
+        finish();
       });
-      debug(message);
-    }
-
-    // close follows drained stdio; exit can arrive before the final output.
-    child.once('close', finish);
-    child.once('error', (error) => {
-      outputMessages.push(`${error.message}\n`);
-      finish(null);
+      signal?.addEventListener('abort', cancel, { once: true });
+      if (signal?.aborted) cancel();
     });
-
-    child.stderr.on('data', (stderrData) => {
-      outputMessages.push(stderrData);
-      emitBuffer();
-      debug(stderrData);
-    });
-
-    child.stdout.on('data', (stdoutData) => {
-      outputMessages.push(stdoutData);
-      emitBuffer();
-      debug(stdoutData);
-    });
-  } catch (e) {
-    socket.emit('message', e.message);
+  } catch (error) {
+    output(error.message);
     socket.emit('finished', {
       ok: false,
+      ...(signal?.aborted ? { cancelled: true } : {}),
     });
-    debug(e);
   }
 };
 

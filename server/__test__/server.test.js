@@ -2,6 +2,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const request = require('supertest');
+const { io } = require('socket.io-client');
 
 const mockWorkdir = fs.mkdtempSync(path.join(os.tmpdir(), 'tasmocompiler-http-'));
 jest.mock('../config/config', () => ({
@@ -16,7 +17,7 @@ jest.mock('../git/git', () => ({
 jest.mock('../compile/compile', () => ({ compileCode: jest.fn() }));
 const git = require('../git/git');
 const { compileCode } = require('../compile/compile');
-const { server } = require('../server');
+const { server, compilationJobs } = require('../server');
 const invalidBody = { ok: false, message: 'Wrong JSON data passed.' };
 
 beforeEach(() => jest.clearAllMocks());
@@ -55,12 +56,113 @@ it('rejects unsupported content encoding without launching compilation', async (
   expect(compileCode).not.toHaveBeenCalled();
 });
 
-it('accepts the compilation payload and invokes compilation once', async () => {
+it('rejects compilation without an owning connected tab', async () => {
   const data = { version: { tasmotaVersion: 'v16.0.0' }, network: {}, features: { board: {} } };
-  const response = await request(server).post('/api/v1/compile').send(data).expect(200);
-  expect(response.body).toEqual({ ok: true });
-  expect(compileCode).toHaveBeenCalledTimes(1);
-  expect(compileCode).toHaveBeenCalledWith(undefined, data);
+  await request(server).post('/api/v1/compile').send(data).expect(400);
+  expect(compileCode).not.toHaveBeenCalled();
+});
+
+it('binds compilation to its connected tab and removes the result after final ACK', async () => {
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  const socket = io(`http://127.0.0.1:${server.address().port}`, { transports: ['websocket'], reconnection: false });
+  try {
+    await new Promise(resolve => socket.once('connect', resolve));
+    const data = { version: { tasmotaVersion: 'v16.0.0' }, network: {}, features: { board: {} } };
+    const jobId = 'http-test-job-0001';
+    const ownerToken = 'http-test-owner-0001';
+    const received = new Promise(resolve => socket.once('compile:finished', (result, ack) => {
+      ack({ offset: result.endOffset });
+      resolve(result);
+    }));
+    compileCode.mockImplementationOnce(async sink => sink.emit('finished', { ok: true }));
+    const response = await request(server).post('/api/v1/compile').send({ ...data, jobId, ownerToken, socketId: socket.id }).expect(200);
+    expect(response.body).toEqual({ ok: true, jobId });
+    expect(await received).toMatchObject({ ok: true, jobId, endOffset: 0 });
+    expect(compileCode).toHaveBeenCalledTimes(1);
+    expect(compileCode).toHaveBeenCalledWith(expect.objectContaining({ emit: expect.any(Function) }), data, { signal: expect.any(AbortSignal) });
+    // A subsequent round trip ensures the ACK was processed before inspecting state.
+    const unavailable = await new Promise(resolve => socket.emit('compile:subscribe', { jobId, ownerToken, offset: 0 }, resolve));
+    expect(unavailable.ok).toBe(false);
+    expect(compilationJobs.jobs.size).toBe(0);
+  } finally {
+    socket.disconnect();
+    await compilationJobs.dispose();
+    await new Promise(resolve => server.close(resolve));
+  }
+});
+
+it('keeps a 300 KiB burst with its owner, rejects a second compilation and resumes after reconnect', async () => {
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  const url = `http://127.0.0.1:${server.address().port}`;
+  const owner = io(url, { transports: ['websocket'], reconnection: false });
+  const stranger = io(url, { transports: ['websocket'], reconnection: false });
+  let resolveRun;
+  let output;
+  try {
+    await Promise.all([owner, stranger].map(socket => new Promise(resolve => socket.once('connect', resolve))));
+    const identity = { jobId: 'socket-burst-job-0001', ownerToken: 'socket-burst-owner-0001' };
+    const data = { version: {}, network: {}, features: {} };
+    const source = 'Zażółć 🛠️\n'.repeat(22000);
+    let log = '';
+    let autoAck = false;
+    let packets = 0;
+    let acknowledgeFirst;
+    const first = new Promise(resolve => owner.on('compile:batch', (packet, ack) => {
+      expect(packet.offset).toBe(log.length);
+      expect(Buffer.byteLength(packet.text)).toBeLessThanOrEqual(32768);
+      log += packet.text;
+      packets++;
+      if (autoAck) ack({ offset: log.length });
+      else { acknowledgeFirst = ack; resolve(packet); }
+    }));
+    const stolen = jest.fn();
+    stranger.on('compile:batch', stolen);
+    stranger.on('compile:finished', stolen);
+    compileCode.mockImplementationOnce(sink => {
+      output = sink;
+      return new Promise(resolve => { resolveRun = resolve; });
+    });
+    await request(server).post('/api/v1/compile').send({ ...data, ...identity, socketId: owner.id }).expect(200);
+    output.emit('message', source);
+    await first;
+    await request(server).post('/api/v1/compile').send({ ...data, ...identity, socketId: stranger.id }).expect(409);
+    await request(server).get('/api/v1/pullrepo').expect(409);
+    expect(git.pullRepo).not.toHaveBeenCalled();
+    expect(await new Promise(resolve => stranger.emit('compile:subscribe', { ...identity, offset: 0 }, resolve)))
+      .toMatchObject({ ok: false, code: 'OWNER_CONNECTED' });
+    expect(await new Promise(resolve => stranger.emit('compile:subscribe', null, resolve))).toMatchObject({ ok: false });
+    expect(stolen).not.toHaveBeenCalled();
+    expect(packets).toBe(1); // No ACK means no second packet, even for a large burst.
+    const disconnected = new Promise(resolve => compilationJobs.active.socket.once('disconnect', resolve));
+    acknowledgeFirst({ offset: log.length });
+    owner.disconnect();
+    await disconnected;
+    output.emit('finished', { ok: true });
+    resolveRun();
+    const reconnected = new Promise(resolve => owner.once('connect', resolve));
+    owner.connect();
+    await reconnected;
+    autoAck = true;
+    const completed = new Promise(resolve => owner.once('compile:finished', (result, ack) => {
+      expect(result.endOffset).toBe(log.length);
+      ack({ offset: log.length });
+      resolve(result);
+    }));
+    expect(await new Promise(resolve => owner.emit('compile:subscribe', { ...identity, offset: log.length }, resolve)))
+      .toEqual({ ok: true });
+    expect(await completed).toMatchObject({ ok: true, jobId: identity.jobId });
+    expect(log).toBe(source);
+    expect(packets).toBeGreaterThan(1);
+    expect(stolen).not.toHaveBeenCalled();
+    await new Promise(resolve => owner.emit('compile:subscribe', { ...identity, offset: log.length }, resolve));
+    expect(compilationJobs.jobs.size).toBe(0);
+  } finally {
+    resolveRun?.();
+    owner.disconnect();
+    stranger.disconnect();
+    await compilationJobs.dispose();
+    await new Promise(resolve => server.close(resolve));
+  }
 });
 
 it.each([

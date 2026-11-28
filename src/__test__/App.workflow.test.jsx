@@ -5,9 +5,9 @@ import { setupServer } from 'msw/node';
 import { vi } from 'vitest';
 import App from '../App';
 
-const socket = vi.hoisted(() => ({ handlers: new Map() }));
+const socket = vi.hoisted(() => ({ handlers: new Map(), connected: true, id: 'workflow-socket', emit: vi.fn(), off: vi.fn(), disconnect: vi.fn() }));
 vi.mock('socket.io-client', () => ({
-  default: () => ({ on: (event, handler) => socket.handlers.set(event, handler) }),
+  default: () => Object.assign(socket, { on: (event, handler) => socket.handlers.set(event, handler) }),
 }));
 
 let compilation;
@@ -24,6 +24,9 @@ const server = setupServer(
 beforeAll(() => server.listen({ onUnhandledRequest: 'error' }));
 beforeEach(() => {
   localStorage.clear();
+  sessionStorage.clear();
+  socket.connected = true;
+  socket.emit.mockClear();
   socket.handlers.clear();
   compilation = undefined;
   Element.prototype.scrollIntoView = vi.fn();
@@ -100,9 +103,10 @@ it('submits selected board, feature, version, language and custom parameters, th
   });
   expect(screen.getByRole('button', { name: /^Compile$/i })).toBeDisabled();
   expect(await screen.findByRole('button', { name: /^Back$/i })).toBeDisabled();
-  act(() => socket.handlers.get('message')('Compiling selected board...\n'));
-  expect(screen.getByDisplayValue(/Compiling selected board/)).toBeInTheDocument();
-  act(() => socket.handlers.get('finished')({ ok: true }));
+  const text = 'Compiling selected board...\n';
+  act(() => socket.handlers.get('compile:batch')({ jobId: compilation.jobId, offset: 0, text }, vi.fn()));
+  expect(await screen.findByDisplayValue(/Compiling selected board/)).toBeInTheDocument();
+  act(() => socket.handlers.get('compile:finished')({ jobId: compilation.jobId, endOffset: text.length, ok: true }, vi.fn()));
   expect(await screen.findByRole('link', { name: /^firmware.bin$/i })).toHaveAttribute('href', '/download/tasmota4M.bin');
   expect(screen.getByRole('link', { name: /^firmware.bin.gz$/i })).toHaveAttribute('href', '/download/tasmota4M.bin.gz');
   expect(screen.getByRole('link', { name: /^platformio_override.ini$/i })).toHaveAttribute('href', '/download/platformio_override.ini');
@@ -134,15 +138,37 @@ it('offers ESP32 factory firmware after success and removes downloads when navig
   await next();
   fireEvent.click(await screen.findByRole('button', { name: /^Compile$/i }));
   await waitFor(() => expect(compilation?.features.board.name).toBe('esp32generic'));
-  act(() => socket.handlers.get('finished')({ ok: false }));
+  act(() => socket.handlers.get('compile:finished')({ jobId: compilation.jobId, endOffset: 0, ok: false }, vi.fn()));
   expect(screen.getByRole('button', { name: /^Compile$/i })).toBeEnabled();
   expect(screen.queryByRole('link', { name: /^firmware.bin$/i })).not.toBeInTheDocument();
+  compilation = undefined;
   fireEvent.click(screen.getByRole('button', { name: /^Compile$/i }));
-  await waitFor(() => expect(screen.getByRole('button', { name: /^Compile$/i })).toBeDisabled());
-  act(() => socket.handlers.get('finished')({ ok: true }));
+  await waitFor(() => expect(compilation).toBeDefined());
+  act(() => socket.handlers.get('compile:finished')({ jobId: compilation.jobId, endOffset: 0, ok: true }, vi.fn()));
   expect(await screen.findByRole('link', { name: /^firmware.factory.bin$/i })).toHaveAttribute('href', '/download/tasmota32.factory.bin');
   expect(screen.queryByRole('link', { name: /^firmware.bin.gz$/i })).not.toBeInTheDocument();
   fireEvent.click(await screen.findByRole('button', { name: /^Back$/i }));
   expect(await screen.findByRole('textbox', { name: 'Custom parameters' })).toBeInTheDocument();
   expect(screen.queryByRole('link', { name: /^firmware.factory.bin$/i })).not.toBeInTheDocument();
+});
+
+it('restores the owning tab after reload with its log, selected version and final downloads', async () => {
+  const features = { board: { name: 'esp82664M', platformio_env_name: 'tasmota4M' } };
+  sessionStorage.setItem('tasmocompiler.activeCompilation', JSON.stringify({
+    jobId: 'restored-job', ownerToken: 'restored-owner', log: 'Before reload\n', features,
+    version: { tasmotaVersion: 'v16.0.0', MY_LANGUAGE: 'pl_PL' },
+    configuration: { network: { STA_SSID1: 'saved-network' }, customParams: '#define SAVED', tags: ['development', 'v16.0.0'] },
+  }));
+  render(<App />);
+  expect(screen.getByDisplayValue(/Before reload/)).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: /^Compile$/i })).toBeDisabled();
+  expect(screen.getByRole('combobox', { name: 'Tasmota version' })).toHaveTextContent('v16.0.0');
+  expect(socket.emit).toHaveBeenCalledWith('compile:subscribe', { jobId: 'restored-job', ownerToken: 'restored-owner', offset: 14 }, expect.any(Function));
+  const ack = vi.fn();
+  act(() => socket.handlers.get('compile:batch')({ jobId: 'restored-job', offset: 14, text: 'After reload\n' }, ack));
+  expect(ack).toHaveBeenCalledWith({ offset: 27 });
+  act(() => socket.handlers.get('compile:finished')({ jobId: 'restored-job', endOffset: 27, ok: true }, vi.fn()));
+  expect(screen.getByDisplayValue(/Before reload/)).toHaveValue('Before reload\nAfter reload\n');
+  expect(await screen.findByRole('link', { name: /^firmware.bin$/i })).toHaveAttribute('href', '/download/tasmota4M.bin');
+  expect(sessionStorage.getItem('tasmocompiler.activeCompilation')).toBeNull();
 });

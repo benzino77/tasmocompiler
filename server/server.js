@@ -10,16 +10,20 @@ const server = require('http').createServer(app);
 const io = require('socket.io')(server);
 
 const { isGitRepoAvailable, getRepoTags, cloneRepo, pullRepo } = require('./git/git');
-const { compileCode } = require('./compile/compile');
+const { CompilationJobs } = require('./compile/jobs');
 const { tasmotaRepo, userPlatformioOverrideIni, userConfigOvewrite, tasmotaMinimalBinary } = require('./config/config');
 
 const staticPath = path.join(__dirname, '../build');
-let clientWSSocket;
+const compilationJobs = new CompilationJobs();
 
 io.on('connection', (socket) => {
-  clientWSSocket = socket;
   socket.emit('message', 'Welcome stranger!\n');
+  socket.on('compile:subscribe', (data, reply) => {
+    const result = compilationJobs.subscribe(socket, data);
+    if (typeof reply === 'function') reply(result);
+  });
 });
+server.on('close', () => { compilationJobs.dispose(); });
 
 app.use(express.json());
 // Keep the API error response and stop dispatch after a parser failure.
@@ -57,6 +61,7 @@ app.get('/api/v1/repotags', (req, res) => {
 });
 
 app.get('/api/v1/clonerepo', (req, res) => {
+  if (compilationJobs.active) return res.status(409).send({ ok: false, message: 'A compilation is already in progress.' });
   cloneRepo()
     .then((tags) => {
       res.send({ ok: true, tags });
@@ -67,6 +72,7 @@ app.get('/api/v1/clonerepo', (req, res) => {
 });
 
 app.get('/api/v1/pullrepo', (req, res) => {
+  if (compilationJobs.active) return res.status(409).send({ ok: false, message: 'A compilation is already in progress.' });
   pullRepo()
     .then((tags) => {
       res.send({ ok: true, tags });
@@ -81,9 +87,10 @@ app.post('/api/v1/compile', (req, res) => {
   if (_.isEmpty(req.body) || !requiredKeys.every((e) => e in req.body)) {
     res.status(400).send({ ok: false, message: 'Wrong JSON data passed.' });
   } else {
-    debug(JSON.stringify(req.body, undefined, 2));
-    res.send({ ok: true });
-    compileCode(clientWSSocket, req.body);
+    const { jobId, ownerToken, socketId, ...data } = req.body;
+    const socket = io.sockets.sockets.get(socketId);
+    const { status, ...result } = compilationJobs.start(socket, { jobId, ownerToken }, data);
+    res.status(status).send(result);
   }
 });
 
@@ -113,4 +120,4 @@ app.get('/download/:fileName', (req, res) => {
   res.download(firmwareFile);
 });
 
-module.exports = { server };
+module.exports = { server, compilationJobs };

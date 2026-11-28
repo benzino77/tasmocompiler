@@ -5,6 +5,7 @@ const fs = require('node:fs/promises');
 const os = require('node:os');
 const path = require('node:path');
 const { execFileSync } = require('node:child_process');
+const { randomUUID } = require('node:crypto');
 const { io } = require('socket.io-client');
 const request = require('supertest');
 
@@ -98,7 +99,11 @@ async function main() {
     socket.connect();
     assert.match(await welcome, /Welcome/);
     const messages = [];
-    socket.on('message', (message) => messages.push(message));
+    socket.on('compile:batch', (packet, ack) => {
+      assert.equal(packet.offset, messages.join('').length);
+      messages.push(packet.text);
+      ack({ offset: packet.offset + packet.text.length });
+    });
     const compileData = {
       version: { tasmotaVersion: config.minVersion },
       network: { STA_SSID1: 'smoke-network' },
@@ -106,15 +111,20 @@ async function main() {
       customParams: '#define SMOKE_TEST',
     };
     async function startCompile(data = compileData) {
+      const jobId = randomUUID();
       assert.deepEqual(await json('/api/v1/compile', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data),
-      }), { ok: true });
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...data, jobId, ownerToken: randomUUID(), socketId: socket.id }),
+      }), { ok: true, jobId });
     }
     const completions = [];
-    socket.on('finished', data => completions.push(data));
-    const finished = waitForEvent(socket, 'finished');
+    socket.on('compile:finished', (data, ack) => {
+      assert.equal(data.endOffset, messages.join('').length);
+      completions.push(data);
+      ack({ offset: data.endOffset });
+    });
+    const finished = waitForEvent(socket, 'compile:finished');
     await startCompile();
-    assert.deepEqual(await finished, { ok: true });
+    assert.equal((await finished).ok, true);
     assert.match(messages.join(''), /Smoke compilation output/);
     assert.match(messages.join(''), /Smoke stderr tail/);
     assert.equal((await fs.readFile(invocations, 'utf8')).trim(), 'run');
@@ -138,9 +148,9 @@ async function main() {
     // Repeat the real process path with a failing executable, preserving stderr and status.
     process.env.TC_SMOKE_EXIT_CODE = '7';
     messages.length = 0;
-    const failed = waitForEvent(socket, 'finished');
+    const failed = waitForEvent(socket, 'compile:finished');
     await startCompile();
-    assert.deepEqual(await failed, { ok: false });
+    assert.equal((await failed).ok, false);
     assert.match(messages.join(''), /Smoke compilation output/);
     assert.match(messages.join(''), /Smoke stderr tail/);
     assert.match(messages.join(''), /Finished\. Exit code: 7/);
@@ -149,9 +159,10 @@ async function main() {
     assert.equal(launches, 'run\nrun\n');
     delete process.env.TC_SMOKE_EXIT_CODE;
 
-    const checkoutFailed = waitForEvent(socket, 'finished');
+    messages.length = 0;
+    const checkoutFailed = waitForEvent(socket, 'compile:finished');
     await startCompile({ ...compileData, version: { tasmotaVersion: 'missing-smoke-release' } });
-    assert.deepEqual(await checkoutFailed, { ok: false });
+    assert.equal((await checkoutFailed).ok, false);
     assert.equal(await fs.readFile(invocations, 'utf8'), launches, 'Checkout failure must not launch PlatformIO');
     await request(server).get('/download/missing.bin').expect(404);
 

@@ -1,12 +1,12 @@
 const fsMock = require('fs-extra');
 const { compileCode } = require('../compile');
 const { switchToBranch } = require('../../git/git');
-const shell = require('shelljs');
+const { spawn } = require('node:child_process');
 const { minVersion } = require('../../config/config');
 const { userConfigOvewrite } = require('../../config/config');
 
 jest.mock('../../git/git', () => ({ switchToBranch: jest.fn() }));
-jest.mock('shelljs', () => ({ cd: jest.fn(), exec: jest.fn() }));
+jest.mock('node:child_process', () => ({ spawn: jest.fn() }));
 
 const testData = {
   version: { tasmotaVersion: minVersion },
@@ -35,7 +35,7 @@ describe('compile.js test', () => {
       expect(fsMock.writeFile).toHaveBeenCalledWith(userConfigOvewrite, expect.any(String));
       expect(socket.emit).toHaveBeenCalledWith('message', expect.stringContaining(`Cannot write to ${userConfigOvewrite}`));
       expect(socket.emit).toHaveBeenLastCalledWith('finished', { ok: false });
-      expect(shell.exec).not.toHaveBeenCalled();
+      expect(spawn).not.toHaveBeenCalled();
     });
 
     it('reports a checkout failure without writing configuration files', async () => {
@@ -45,7 +45,7 @@ describe('compile.js test', () => {
       expect(fsMock.writeFile).not.toHaveBeenCalled();
       expect(socket.emit).toHaveBeenCalledWith('message', 'Unable to checkout');
       expect(socket.emit).toHaveBeenLastCalledWith('finished', { ok: false });
-      expect(shell.exec).not.toHaveBeenCalled();
+      expect(spawn).not.toHaveBeenCalled();
     });
   });
 });
