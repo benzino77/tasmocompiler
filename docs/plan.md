@@ -135,6 +135,30 @@ Updated these resolved direct dependency versions:
   later self-contained commits. Node 24/container packaging and asset compression
   remain separate work.
 
+### Follow-up: Compilation progress delivery
+
+- Replaced chunk-count throttling with a timer-driven in-memory job log and
+  bounded Socket.IO packets, with one packet awaiting acknowledgement at a time.
+- Bound compilation ownership to the initiating tab, retained active sessions
+  across reload/reconnect and rejected competing compilations with HTTP 409.
+- Batched GUI updates and session checkpoints; retained the complete small log.
+  Added an explicit 2 MiB safety limit with cancellation on overflow.
+- Removed completed server-side logs after final acknowledgement. A missing
+  connection or acknowledgement gets a 15-second grace period before cancellation
+  or removal of an orphaned result; a connected stalled client receives an expiry
+  notification after process cleanup.
+- Replaced the compilation runner's ShellJS invocation with native streaming
+  `spawn`, preserving UTF-8 and stream tails without global working-directory
+  changes. Cancellation stops the POSIX process group with TERM/KILL escalation
+  and keeps the job locked through cleanup. Windows task-tree handling is present
+  but has not been exercised.
+- Validated on Node 22.23.5: 37 frontend tests, 86 backend tests, production build
+  and integration smoke passed. Coverage includes a 300 KiB burst over real
+  Socket.IO connections, second-tab ownership, HTTP 409, reconnect and a real
+  Linux process group with a SIGTERM-resistant descendant. The smoke uses a
+  stand-in PlatformIO executable; real firmware compilation was not repeated.
+- The existing Vite bundle-size warning remains. No dependency versions changed.
+
 ## Verification recorded during this work
 
 | Change set | Verification |
