@@ -128,7 +128,8 @@ async function main() {
     assert.match(messages.join(''), /Smoke compilation output/);
     assert.match(messages.join(''), /Smoke stderr tail/);
     assert.equal((await fs.readFile(invocations, 'utf8')).trim(), 'run');
-    assert.equal((await fs.readFile(path.join(config.tasmotaRepo, 'build-cwd.txt'), 'utf8')).trim(), config.tasmotaRepo);
+    const processCwd = (await fs.readFile(path.join(config.tasmotaRepo, 'build-cwd.txt'), 'utf8')).trim();
+    assert.equal(await fs.realpath(processCwd), await fs.realpath(config.tasmotaRepo));
     assert.equal(completions.length, 1, 'A successful process must finish exactly once');
     assert.equal(await fs.readFile(path.join(config.tasmotaRepo, 'tasmota/tasmota.ino'), 'utf8'), 'char image_name[64];\n');
     await assert.rejects(fs.stat(staleFile), { code: 'ENOENT' });
