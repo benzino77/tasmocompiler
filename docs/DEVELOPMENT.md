@@ -39,6 +39,24 @@ repository and a stand-in `pio` command to exercise the API, compilation process
 progress and downloads. It does not compile real firmware; check that separately
 with PlatformIO, typically in the Docker image.
 
+## Browser USB flashing
+
+Use separate ESP8266 and classic ESP32 test boards for hardware verification.
+Build real firmware for `tasmota`, `tasmota2M`, `tasmota4M`, and `tasmota32`.
+The ESP8266 layouts require at least 1, 2, and 4 MiB of flash respectively.
+Serial flash uses the raw ESP8266
+images and the merged ESP32 factory image. Use only a
+suitable low-voltage test setup, never connect a USB-to-serial adapter to a
+mains-powered device. Back up settings before testing on an existing device.
+
+In desktop Chrome or Edge, check a successful installation and reboot into
+the expected build. Also check port-picker cancellation, final write confirmation,
+chip or capacity mismatch before a write, and disconnect/retry. Flashing does
+not perform full-chip erase. Compare the behavior on
+`http://localhost:3000`, on a trusted HTTPS LAN URL and on a plain HTTP LAN
+URL (manual download only). Automated tests do not exercise a physical port
+or certify a firmware image's boot behavior.
+
 ## Dependency updates
 
 Keep `package.json` and `package-lock.json` together and run the relevant checks

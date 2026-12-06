@@ -159,6 +159,24 @@ Updated these resolved direct dependency versions:
   stand-in PlatformIO executable; real firmware compilation was not repeated.
 - The existing Vite bundle-size warning remains. No dependency versions changed.
 
+### Follow-up: Browser USB flashing
+
+- Successful supported builds retain an owner-bound serial image independently
+  of the log acknowledgement. The browser checks the detected chip and flash
+  capacity before writing. Manual downloads remain available.
+- Built real Tasmota `v16.0.0` images for `tasmota`, `tasmota2M`, `tasmota4M`,
+  and `tasmota32` and checked the serial image layouts and snapshot bytes.
+  The ESP8266 validator also rejects mismatched image lengths and CRCs.
+- Browser writes and subsequent boot were confirmed on an ESP8266 with 4 MiB
+  (`tasmota`, `tasmota2M`, and `tasmota4M`) and a classic dual-core ESP32
+  (`tasmota32`). The `tasmota2M` test reported 4096 KB physical flash, 2048 KB
+  program flash, and a 1000 KB filesystem. Acceptance of a detected 2 MiB device
+  and rejection of a detected 1 MiB device are covered by automated tests; the
+  browser write was not repeated on physical 2 MiB hardware.
+- With Web Serial disabled in desktop Firefox, the flash action was hidden.
+  On Node 22.23.5, 73 frontend tests, 137 backend tests, the production build,
+  and the simulated PlatformIO smoke test passed.
+
 ## Verification recorded during this work
 
 | Change set | Verification |

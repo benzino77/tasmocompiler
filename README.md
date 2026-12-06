@@ -37,7 +37,13 @@ The easiest way is to look at the screenshots (the whole process is five steps o
 
 The links to download these files will show up under _Compiling progress_ field (look at the bottom of the last screenshot). **These links will show up only when compilation is successful**.
 
-You have to upload only `firmware.bin` or `firmware.bin.gz` file to your device. How to do that is perfeclty described on [Tasmota docs](https://tasmota.github.io/docs/Upgrading/).
+For an existing Tasmota installation, use the device's [Firmware Upgrade page](https://tasmota.github.io/docs/Upgrading/) with the appropriate `firmware.bin` or `firmware.bin.gz` download.
+
+For a first installation or recovery on supported builds, use **Flash via USB** after compilation. Plug the ESP device or USB-to-serial adapter into the computer running the browser (not the Docker host if it is remote). Select the correct port and confirm the installation. Full-chip erase is not offered; writing the new image can still overwrite existing settings, so back them up first.
+
+Browser flashing is available for Generic ESP8266 (`tasmota`, at least 1 MiB flash), Shelly-type ESP8266 (`tasmota2M`, at least 2 MiB flash), Wemos/NodeMCU ESP8266 (`tasmota4M`, at least 4 MiB flash), and Generic dual-core classic ESP32 (`tasmota32`, at least 4 MiB flash). Do not use it on devices with Secure Boot or flash encryption enabled.
+
+Use a browser with Web Serial, such as desktop Chrome or Edge. Local Docker access at `http://localhost:3000` works without HTTPS or USB passthrough. For remote access, use HTTPS with a trusted certificate or an SSH tunnel to localhost. A plain HTTP LAN address does not support Web Serial; manual downloads are still available.
 
 ![Step01](./docs/images/step01.png)
 ![Step02](./docs/images/step02.png)
