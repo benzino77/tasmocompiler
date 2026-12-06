@@ -91,6 +91,46 @@ it('binds compilation to its connected tab and removes the result after final AC
   }
 });
 
+it('serves the owner the exact job bytes after ACK and a second compilation', async () => {
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  const socket = io(`http://127.0.0.1:${server.address().port}`, { transports: ['websocket'], reconnection: false });
+  try {
+    await new Promise(resolve => socket.once('connect', resolve));
+    const data = { version: {}, network: {}, features: { board: { platformio_env_name: 'tasmota4M' } } };
+    const ownerToken = 'flash-test-owner-0001';
+    const first = Buffer.from([0xe9, 0x00, 0xff]);
+    const second = Buffer.from([0xe9, 0x01, 0x02]);
+    for (const [jobId, bytes] of [['flash-test-job-0001', first], ['flash-test-job-0002', second]]) {
+      compileCode.mockImplementationOnce(async sink => sink.emit('finished', {
+        ok: true, flashImage: { chipFamily: 'ESP8266', minFlashBytes: 4194304, bytes },
+      }));
+      const received = new Promise(resolve => socket.once('compile:finished', (result, ack) => {
+        ack({ offset: result.endOffset });
+        resolve(result);
+      }));
+      await request(server).post('/api/v1/compile').send({ ...data, jobId, ownerToken, socketId: socket.id }).expect(200);
+      expect(await received).toEqual({
+        jobId, endOffset: 0, ok: true,
+        flashImage: { chipFamily: 'ESP8266', minFlashBytes: 4194304, offset: 0, expiresAt: expect.any(Number) },
+      });
+      await new Promise(resolve => socket.emit('compile:subscribe', { jobId, ownerToken, offset: 0 }, resolve));
+      expect(compilationJobs.jobs.size).toBe(0);
+    }
+    const endpoint = '/api/v1/compile/flash-test-job-0001/flash-image';
+    await request(server).get(endpoint).query({ ownerToken }).expect('Cache-Control', 'no-store').expect(404);
+    await request(server).get(endpoint).set('X-Compile-Owner', 'some-other-owner-0001').expect(404);
+    await request(server).get('/api/v1/compile/missing-test-job-000/flash-image')
+      .set('X-Compile-Owner', ownerToken).expect(404);
+    const response = await request(server).get(endpoint).set('X-Compile-Owner', ownerToken)
+      .expect('Cache-Control', 'no-store').expect('Content-Type', 'application/octet-stream').expect(200);
+    expect(response.body).toEqual(first);
+  } finally {
+    socket.disconnect();
+    await compilationJobs.dispose();
+    await new Promise(resolve => server.close(resolve));
+  }
+});
+
 it('keeps a 300 KiB burst with its owner, rejects a second compilation and resumes after reconnect', async () => {
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
   const url = `http://127.0.0.1:${server.address().port}`;

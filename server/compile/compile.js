@@ -3,6 +3,7 @@ const fs = require('fs-extra');
 const debug = require('debug')('compile');
 
 const { switchToBranch } = require('../git/git');
+const { prepareFlashImage, captureFlashImage } = require('./flashImage');
 const {
   tasmotaRepo,
   userConfigOvewrite,
@@ -212,9 +213,10 @@ const compileCode = async (socket, data, { signal } = {}) => {
   try {
     throwIfCancelled(signal);
     await prepareFiles(socket, data, signal);
+    const flashSource = await prepareFlashImage(tasmotaRepo, data.features.board.platformio_env_name);
     throwIfCancelled(signal);
 
-    await new Promise((resolve) => {
+    const processResult = await new Promise((resolve) => {
       const child = spawn('pio', ['run'], {
         cwd: tasmotaRepo,
         detached: process.platform !== 'win32',
@@ -233,12 +235,7 @@ const compileCode = async (socket, data, { signal } = {}) => {
         finished = true;
         clearTimeout(killTimer);
         signal?.removeEventListener('abort', cancel);
-        output(cancelled ? 'Compilation cancelled.\n' : `Finished. Exit code: ${exitCode}.\n`);
-        socket.emit('finished', {
-          ok: !cancelled && !failed && exitCode === 0,
-          ...(cancelled ? { cancelled: true } : {}),
-        });
-        resolve();
+        resolve({ cancelled, exitCode, ok: !cancelled && !failed && exitCode === 0 });
       };
 
       const signalGroup = (name) => {
@@ -313,6 +310,17 @@ const compileCode = async (socket, data, { signal } = {}) => {
       });
       signal?.addEventListener('abort', cancel, { once: true });
       if (signal?.aborted) cancel();
+    });
+
+    // CompilationJobs keeps its worktree lock until this function resolves.
+    const flashImage = processResult.ok && flashSource && !signal?.aborted
+      ? await captureFlashImage(flashSource) : undefined;
+    const cancelled = processResult.cancelled || signal?.aborted;
+    output(cancelled ? 'Compilation cancelled.\n' : `Finished. Exit code: ${processResult.exitCode}.\n`);
+    socket.emit('finished', {
+      ok: !cancelled && processResult.ok,
+      ...(cancelled ? { cancelled: true } : {}),
+      ...(!cancelled && flashImage ? { flashImage } : {}),
     });
   } catch (error) {
     output(error.message);

@@ -1,8 +1,11 @@
 const { compileCode } = require('./compile');
+const { MAX_FLASH_IMAGE_BYTES, isSupportedFlashTarget } = require('./flashImage');
 
 const GRACE_MS = 15000;
 const FLUSH_MS = 50;
 const MAX_LOG_BYTES = 2 * 1024 * 1024;
+const MAX_FLASH_IMAGES = 4;
+const FLASH_IMAGE_TTL_MS = 10 * 60 * 1000;
 // At most 24 KiB of UTF-8 per packet; never split a surrogate pair.
 const BATCH_CHARS = 8192;
 const validId = value => typeof value === 'string' && /^[a-zA-Z0-9_-]{16,80}$/.test(value);
@@ -13,6 +16,7 @@ class CompilationJobs {
     this.graceMs = graceMs;
     this.flushMs = flushMs;
     this.jobs = new Map();
+    this.flashImages = new Map();
     this.active = null;
   }
 
@@ -21,7 +25,9 @@ class CompilationJobs {
     if (!socket?.connected || !validId(jobId) || !validId(ownerToken)) {
       return { status: 400, ok: false, message: 'Connect the compilation tab before starting compilation.' };
     }
-    if (this.jobs.has(jobId)) return { status: 409, ok: false, message: 'This compilation already exists.' };
+    if (this.jobs.has(jobId) || this.flashImages.has(jobId)) {
+      return { status: 409, ok: false, message: 'This compilation already exists.' };
+    }
     // Completed jobs without ACK have a short grace period; also bound their count.
     if (this.jobs.size >= 16) return { status: 409, ok: false, message: 'Waiting for previous compilation results to be received.' };
     const job = {
@@ -41,14 +47,37 @@ class CompilationJobs {
         this.append(job, `${error.message}\n`);
         job.result = { ok: false };
       }).finally(() => {
+        const { flashImage, ...result } = job.result ?? {};
+        job.result = { ...result, ok: !!result.ok && !job.controller.signal.aborted };
+        if (job.controller.signal.aborted) job.result.cancelled = true;
+        if (!job.expired && job.result.ok && !job.result.cancelled && flashImage) {
+          const metadata = this.retainFlashImage(job, flashImage);
+          if (metadata) job.result.flashImage = metadata;
+        }
         job.running = false;
         if (this.active === job) this.active = null;
-        job.result = { ...job.result, ok: !!job.result?.ok && !job.controller.signal.aborted };
-        if (job.controller.signal.aborted) job.result.cancelled = true;
         if (job.expired) this.remove(job);
         else this.schedule(job, true);
       });
     return { status: 200, ok: true, jobId };
+  }
+
+  retainFlashImage(job, { bytes, chipFamily, minFlashBytes }) {
+    // At most 16 MiB retained. A full registry must not replace another build.
+    if (this.flashImages.size >= MAX_FLASH_IMAGES || !Buffer.isBuffer(bytes) ||
+        !bytes.length || bytes.length > MAX_FLASH_IMAGE_BYTES ||
+        !isSupportedFlashTarget(chipFamily, minFlashBytes)) return;
+    const expiresAt = Date.now() + FLASH_IMAGE_TTL_MS;
+    const { id, ownerToken } = job;
+    const timer = setTimeout(() => this.flashImages.delete(id), FLASH_IMAGE_TTL_MS);
+    timer.unref();
+    this.flashImages.set(id, { bytes, ownerToken, expiresAt, timer });
+    return { chipFamily, minFlashBytes, offset: 0, expiresAt };
+  }
+
+  getFlashImage(jobId, ownerToken) {
+    const image = this.flashImages.get(jobId);
+    if (image && image.ownerToken === ownerToken && Date.now() < image.expiresAt) return image.bytes;
   }
 
   append(job, text) {
@@ -146,6 +175,7 @@ class CompilationJobs {
     } else if (!job.running) {
       event = 'compile:finished';
       payload = { ...job.result, jobId: job.id, endOffset: end };
+      if (payload.flashImage && !this.getFlashImage(job.id, job.ownerToken)) delete payload.flashImage;
     } else return;
     const packet = {};
     job.inflight = packet;
@@ -177,6 +207,8 @@ class CompilationJobs {
   }
 
   async dispose() {
+    for (const { timer } of this.flashImages.values()) clearTimeout(timer);
+    this.flashImages.clear();
     const jobs = [...this.jobs.values()];
     for (const job of jobs) {
       job.expired = true;

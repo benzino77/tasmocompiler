@@ -33,6 +33,14 @@ app.use((err, req, res, next) => {
   }
   next();
 });
+
+app.get('/api/v1/compile/:jobId/flash-image', (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  const image = compilationJobs.getFlashImage(req.params.jobId, req.get('X-Compile-Owner'));
+  if (!image) return res.status(404).end();
+  res.type('application/octet-stream').set('Content-Length', String(image.length)).end(image);
+});
+
 app.use(express.static(staticPath));
 
 app.get('/api/v1/tcversion', (req, res) => {

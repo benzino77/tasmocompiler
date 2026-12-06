@@ -227,6 +227,85 @@ it('cleans completed jobs whose terminal packet is never acknowledged', async ()
   expect(manager.active).toBeNull();
 });
 
+const flashImage = { chipFamily: 'ESP8266', minFlashBytes: 1048576, bytes: Buffer.from([0xe9, 0x12, 0x34]) };
+
+it.each([
+  ['ESP8266', 1048576],
+  ['ESP8266', 2097152],
+  ['ESP8266', 4194304],
+  ['ESP32', 4194304],
+])('announces the exact flash requirements for %s with %i bytes', async (chipFamily, minFlashBytes) => {
+  await finish({ ok: true, flashImage: { ...flashImage, chipFamily, minFlashBytes } });
+  expect(client.packets[0].payload.flashImage).toEqual({ chipFamily, minFlashBytes, offset: 0, expiresAt: expect.any(Number) });
+});
+
+it.each([
+  ['ESP8266', undefined],
+  ['ESP8266', 3145728],
+  ['ESP32', 1048576],
+])('withholds flash for unsupported requirements (%s, %p bytes)', async (chipFamily, minFlashBytes) => {
+  await finish({ ok: true, flashImage: { ...flashImage, chipFamily, minFlashBytes } });
+  expect(client.packets[0].payload.ok).toBe(true);
+  expect(client.packets[0].payload).not.toHaveProperty('flashImage');
+  expect(manager.getFlashImage(identity.jobId, identity.ownerToken)).toBeUndefined();
+});
+
+it('expires flash bytes independently after the completion ACK', async () => {
+  await finish({ ok: true, flashImage });
+  const packet = client.packets[0];
+  const { expiresAt } = packet.payload.flashImage;
+  expect(expiresAt).toBeGreaterThan(Date.now());
+  ack(packet);
+  expect(manager.jobs.size).toBe(0);
+  await tick(expiresAt - Date.now() - 1);
+  expect(manager.getFlashImage(identity.jobId, identity.ownerToken)).toEqual(flashImage.bytes);
+  await tick(1);
+  expect(manager.getFlashImage(identity.jobId, identity.ownerToken)).toBeUndefined();
+  expect(jest.getTimerCount()).toBe(0);
+});
+
+it('clears retained flash bytes on disposal', async () => {
+  await finish({ ok: true, flashImage });
+  ack(client.packets[0]);
+  expect(manager.getFlashImage(identity.jobId, identity.ownerToken)).toEqual(flashImage.bytes);
+  await manager.dispose();
+  expect(manager.getFlashImage(identity.jobId, identity.ownerToken)).toBeUndefined();
+  expect(jest.getTimerCount()).toBe(0);
+});
+
+it('does not reuse a completed job ID while its flash image is retained', async () => {
+  await finish({ ok: true, flashImage });
+  ack(client.packets[0]);
+  expect(manager.start(new Client(), identity, {})).toMatchObject({ status: 409 });
+});
+
+it('withholds flash at capacity without displacing an existing job image', async () => {
+  await finish({ ok: true, flashImage });
+  ack(client.packets[0]);
+  for (let index = 1; index <= 4; index++) {
+    const tab = new Client();
+    const jobId = `quota-test-job-id-${index}`;
+    expect(manager.start(tab, { ...identity, jobId }, {})).toMatchObject({ status: 200 });
+    await tick();
+    await finish({ ok: true, flashImage });
+    const packet = tab.packets[0];
+    expect(packet.payload.ok).toBe(true);
+    if (index < 4) expect(packet.payload.flashImage).toBeDefined();
+    else expect(packet.payload).not.toHaveProperty('flashImage');
+    ack(packet);
+  }
+  expect(manager.getFlashImage(identity.jobId, identity.ownerToken)).toEqual(flashImage.bytes);
+});
+
+it.each([false, true])('withholds flash if the run fails or is cancelled (abort=%s)', async (abort) => {
+  if (abort) manager.active.controller.abort();
+  await finish({ ok: abort, flashImage });
+  const packet = client.packets[0];
+  expect(packet.payload.ok).toBe(false);
+  expect(packet.payload).not.toHaveProperty('flashImage');
+  expect(manager.getFlashImage(identity.jobId, identity.ownerToken)).toBeUndefined();
+});
+
 it('does not treat a transport ACK timeout as successful delivery', async () => {
   await finish();
   const terminal = client.packets[0];
