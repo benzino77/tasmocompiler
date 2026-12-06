@@ -76,6 +76,19 @@ it('does not acknowledge a gap or a premature completion, and requests replay', 
   expect(socket.emit).toHaveBeenCalledTimes(3);
 });
 
+it('hands the successful flash result to the owning view without persisting it', () => {
+  seed(); connect();
+  const flashImage = { chipFamily: 'ESP8266', offset: 0, expiresAt: Date.now() + 60000 };
+  const ack = vi.fn();
+  socket.handlers.get('compile:finished')({ jobId: 'job', endOffset: 0, ok: true, flashImage }, ack);
+  expect(update).toHaveBeenLastCalledWith({
+    compiling: false, showDownloadLinks: true, flashResult: { jobId: 'job', ownerToken: 'secret', flashImage },
+  });
+  expect(ack).toHaveBeenCalledWith({ offset: 0 });
+  expect(sessionStorage.getItem(COMPILATION_SESSION_KEY)).toBeNull();
+  expect(localStorage.getItem(COMPILATION_SESSION_KEY)).toBeNull();
+});
+
 it('reports an ownership refusal without accepting another tab’s job', () => {
   seed('saved\n'); connect();
   const subscribeAck = socket.emit.mock.calls[0][2];

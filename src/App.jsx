@@ -58,6 +58,7 @@ class App extends Component {
       compiling: Boolean(previousCompilation),
       showMessageBox: Boolean(previousCompilation),
       showDownloadLinks: false,
+      flashResult: null,
       compileMessages: previousCompilation?.log || '',
       features: previousCompilation?.features || {},
       network: previousCompilation?.configuration?.network || {},
@@ -94,6 +95,7 @@ class App extends Component {
       compileMessages: '',
       showMessageBox: false,
       showDownloadLinks: false,
+      flashResult: null,
     }));
   };
 
@@ -104,6 +106,7 @@ class App extends Component {
         showMessageBox: true,
         compileMessages: '',
         showDownloadLinks: false,
+        flashResult: null,
         ...data,
       },
       () => {
@@ -124,8 +127,9 @@ class App extends Component {
   };
 
   render() {
-    const { activeStep, tags, compiling, showMessageBox, showDownloadLinks, compileMessages, tcGUILanguage, ...other } =
-      this.state;
+    const {
+      activeStep, tags, compiling, showMessageBox, showDownloadLinks, compileMessages, tcGUILanguage, flashResult, ...other
+    } = this.state;
 
     const bnHandlersProps = {
       backHandler: this.handleBack,
@@ -154,7 +158,9 @@ class App extends Component {
                 />
               </Stepper>
               {showMessageBox && <MessageBox {...this.props} compileMessages={compileMessages} />}
-              {showDownloadLinks && <DownloadLinks {...this.props} features={other.features} />}
+              {showDownloadLinks && (
+                <DownloadLinks {...this.props} features={other.features} version={other.version} flashResult={flashResult} />
+              )}
             </Box>
           </IntlProvider>
         </StyledEngineProvider>

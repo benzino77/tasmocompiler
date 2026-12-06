@@ -6,6 +6,7 @@ import Typography from '@mui/material/Typography';
 import Button from '@mui/material/Button';
 import CloudDownloadIcon from '@mui/icons-material/CloudDownload';
 import { FormattedMessage } from 'react-intl';
+import BrowserFlash from './BrowserFlash';
 
 class DownloadLinks extends Component {
   constructor(props) {
@@ -23,7 +24,7 @@ class DownloadLinks extends Component {
   }
 
   render() {
-    const { features } = this.props;
+    const { features, version, flashResult } = this.props;
     const isEsp8266 = features.board.chip_type === 'esp8266';
     const isEsp32 = features.board.chip_type === 'esp32';
     const envPath = features.board.platformio_env_name;
@@ -43,6 +44,7 @@ class DownloadLinks extends Component {
           </a>
         </Box>
 
+        <BrowserFlash key={flashResult?.jobId} result={flashResult} board={features.board} version={version?.tasmotaVersion} />
         <Typography variant='caption' sx={styles.links}>
           <FormattedMessage id='stepDownload' />
         </Typography>

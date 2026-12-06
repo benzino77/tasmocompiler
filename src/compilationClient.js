@@ -111,7 +111,14 @@ export class CompilationClient {
     }
     this.clearSubscription();
     this.flush();
-    this.onUpdate({ compiling: false, showDownloadLinks: result.ok === true });
+    const succeeded = result.ok === true;
+    this.onUpdate({
+      compiling: false,
+      showDownloadLinks: succeeded,
+      ...(succeeded && result.flashImage && {
+        flashResult: { jobId: job.jobId, ownerToken: job.ownerToken, flashImage: result.flashImage },
+      }),
+    });
     acknowledge?.({ offset: job.log.length });
     this.current = null;
     this.save();
