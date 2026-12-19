@@ -165,16 +165,24 @@ Updated these resolved direct dependency versions:
   of the log acknowledgement. The browser checks the detected chip and flash
   capacity before writing. Manual downloads remain available.
 - Built real Tasmota `v16.0.0` images for `tasmota`, `tasmota2M`, `tasmota4M`,
-  and `tasmota32` and checked the serial image layouts and snapshot bytes.
-  The ESP8266 validator also rejects mismatched image lengths and CRCs.
+  `tasmota32`, and `tasmota32s2` and checked the serial image layouts and
+  snapshot bytes. The ESP8266 validator also rejects mismatched image lengths
+  and CRCs, and the ESP32-family validator checks the expected chip ID in the
+  bootloader, safeboot, and app headers.
 - Browser writes and subsequent boot were confirmed on an ESP8266 with 4 MiB
-  (`tasmota`, `tasmota2M`, and `tasmota4M`) and a classic dual-core ESP32
-  (`tasmota32`). The `tasmota2M` test reported 4096 KB physical flash, 2048 KB
-  program flash, and a 1000 KB filesystem. Acceptance of a detected 2 MiB device
-  and rejection of a detected 1 MiB device are covered by automated tests; the
-  browser write was not repeated on physical 2 MiB hardware.
+  (`tasmota`, `tasmota2M`, and `tasmota4M`), a classic dual-core ESP32
+  (`tasmota32`), and an ESP32-S2 mini (`ESP32-S2R2 v1.0`, `tasmota32s2`,
+  4096 KB flash, 2880 KB `app0`, 832 KB `safeboot`, 320 KB `fs`, booted over
+  Wi-Fi after manual reset from native USB-OTG download mode). Because native
+  USB-OTG on ESP32-S2 cannot exit GPIO0 download mode via RTS, the flasher now
+  prompts for a manual reset after writing over USB-OTG while retaining
+  automatic hard reset over UART bridges. The `tasmota2M` test reported 4096 KB
+  physical flash, 2048 KB program flash, and a 1000 KB filesystem. Acceptance of
+  a detected 2 MiB device and rejection of a detected 1 MiB device are covered
+  by automated tests; the browser write was not repeated on physical 2 MiB
+  hardware.
 - With Web Serial disabled in desktop Firefox, the flash action was hidden.
-  On Node 22.23.5, 73 frontend tests, 137 backend tests, the production build,
+  On Node 22.23.5, 83 frontend tests, 144 backend tests, the production build,
   and the simulated PlatformIO smoke test passed.
 
 ## Verification recorded during this work

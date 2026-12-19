@@ -41,13 +41,15 @@ with PlatformIO, typically in the Docker image.
 
 ## Browser USB flashing
 
-Use separate ESP8266 and classic ESP32 test boards for hardware verification.
-Build real firmware for `tasmota`, `tasmota2M`, `tasmota4M`, and `tasmota32`.
-The ESP8266 layouts require at least 1, 2, and 4 MiB of flash respectively.
-Serial flash uses the raw ESP8266
-images and the merged ESP32 factory image. Use only a
-suitable low-voltage test setup, never connect a USB-to-serial adapter to a
-mains-powered device. Back up settings before testing on an existing device.
+Use separate ESP8266, classic ESP32, and ESP32-S2 test boards for hardware
+verification. Build real firmware for `tasmota`, `tasmota2M`, `tasmota4M`,
+`tasmota32`, and `tasmota32s2`. The ESP8266 layouts require at least 1, 2, and
+4 MiB of flash respectively; ESP32 and ESP32-S2 require at least 4 MiB. Serial
+flash uses the raw ESP8266 images and the merged ESP32/ESP32-S2 factory images.
+ESP32-S2 boards flashed over native USB-OTG require a manual reset to exit
+bootloader mode. Use only a suitable low-voltage test setup, never connect a
+USB-to-serial adapter to a mains-powered device. Back up settings before testing
+on an existing device.
 
 In desktop Chrome or Edge, check a successful installation and reboot into
 the expected build. Also check port-picker cancellation, final write confirmation,
