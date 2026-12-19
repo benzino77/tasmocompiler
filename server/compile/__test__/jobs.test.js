@@ -234,6 +234,7 @@ it.each([
   ['ESP8266', 2097152],
   ['ESP8266', 4194304],
   ['ESP32', 4194304],
+  ['ESP32-S2', 4194304],
 ])('announces the exact flash requirements for %s with %i bytes', async (chipFamily, minFlashBytes) => {
   await finish({ ok: true, flashImage: { ...flashImage, chipFamily, minFlashBytes } });
   expect(client.packets[0].payload.flashImage).toEqual({ chipFamily, minFlashBytes, offset: 0, expiresAt: expect.any(Number) });
@@ -243,6 +244,7 @@ it.each([
   ['ESP8266', undefined],
   ['ESP8266', 3145728],
   ['ESP32', 1048576],
+  ['ESP32-S2', 2097152],
 ])('withholds flash for unsupported requirements (%s, %p bytes)', async (chipFamily, minFlashBytes) => {
   await finish({ ok: true, flashImage: { ...flashImage, chipFamily, minFlashBytes } });
   expect(client.packets[0].payload.ok).toBe(true);

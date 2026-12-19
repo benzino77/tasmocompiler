@@ -30,13 +30,14 @@ afterAll(() => fs.rmSync(mockRepo, { recursive: true, force: true }));
 
 const firmwareDir = path.join(mockRepo, 'build_output', 'firmware');
 
-function makeEspImage(chip, loadAddr, entryAddr, byte, appendDigest = false) {
+function makeEspImage(chip, loadAddr, entryAddr, byte, appendDigest = false, chipId = 0) {
   const headerSize = chip === 'ESP8266' ? 8 : 24;
   const end = headerSize + 8 + 4;
   const image = Buffer.alloc((end | 15) + 1);
   image[0] = 0xe9;
   image[1] = 1;
   image.writeUInt32LE(entryAddr, 4);
+  if (chip !== 'ESP8266') image.writeUInt16LE(chipId, 12);
   image.writeUInt32LE(loadAddr, headerSize);
   image.writeUInt32LE(4, headerSize + 4);
   image[headerSize + 8] = byte;
@@ -81,10 +82,10 @@ function writePartitionFooter(image, footer = partitionFooter) {
   createHash('md5').update(image.subarray(partitionTableOffset, footer)).digest().copy(image, footer + 16);
 }
 
-function esp32Factory(appendDigest = true) {
-  const app = makeEspImage('ESP32', 0x3f400020, 0x40080084, 55, appendDigest);
+function esp32Factory(appendDigest = true, chipId = 0) {
+  const app = makeEspImage('ESP32', 0x3f400020, 0x40080084, 55, appendDigest, chipId);
   const image = Buffer.alloc(0xe0000 + app.length, 0xff);
-  makeEspImage('ESP32', 0x40078000, 0x40080554, 2, appendDigest).copy(image, 0x1000);
+  makeEspImage('ESP32', 0x40078000, 0x40080554, 2, appendDigest, chipId).copy(image, 0x1000);
   writePartition(image, 0, 0, 0, 0x10000, 0xd0000);
   writePartition(image, 1, 0, 0x10, 0xe0000, 0x2d0000);
   writePartition(image, 2, 1, 0x82, 0x3b0000, 0x50000);
@@ -165,6 +166,8 @@ describe('job flash snapshot', () => {
     ['ESP8266 4MB', 'tasmota4M', 'tasmota4M.bin', 'ESP8266', 4194304, () => esp8266Image(4)],
     ['ESP32 with SHA-256 trailers', 'tasmota32', 'tasmota32.factory.bin', 'ESP32', 4194304, esp32Factory],
     ['ESP32 without SHA-256 trailers', 'tasmota32', 'tasmota32.factory.bin', 'ESP32', 4194304, () => esp32Factory(false)],
+    ['ESP32-S2 with SHA-256 trailers', 'tasmota32s2', 'tasmota32s2.factory.bin', 'ESP32-S2', 4194304, () => esp32Factory(true, 2)],
+    ['ESP32-S2 without SHA-256 trailers', 'tasmota32s2', 'tasmota32s2.factory.bin', 'ESP32-S2', 4194304, () => esp32Factory(false, 2)],
   ])('captures a newly generated %s serial image before resolving', async (label, env, name, chipFamily, minFlashBytes, makeImage) => {
     const bytes = makeImage();
     mockBuild(() => fs.writeFileSync(path.join(firmwareDir, name), bytes));
@@ -185,12 +188,15 @@ describe('job flash snapshot', () => {
     expect(fs.readFileSync(file)).toEqual(esp8266Image());
   });
 
-  it('does not expose a newly copied ESP32 output if the intermediate factory image was stale', async () => {
-    const intermediate = path.join(mockRepo, '.pio/build/tasmota32/firmware.factory.bin');
+  it.each([
+    ['tasmota32', 'tasmota32.factory.bin', () => esp32Factory()],
+    ['tasmota32s2', 'tasmota32s2.factory.bin', () => esp32Factory(true, 2)],
+  ])('does not expose a newly copied %s output if the intermediate factory image was stale', async (env, filename, makeImage) => {
+    const intermediate = path.join(mockRepo, '.pio', 'build', env, 'firmware.factory.bin');
     fs.mkdirSync(path.dirname(intermediate), { recursive: true });
-    fs.writeFileSync(intermediate, esp32Factory());
-    mockBuild(() => fs.copyFileSync(intermediate, path.join(firmwareDir, 'tasmota32.factory.bin')));
-    await compileCode(socket, buildData('tasmota32'));
+    fs.writeFileSync(intermediate, makeImage());
+    mockBuild(() => fs.copyFileSync(intermediate, path.join(firmwareDir, filename)));
+    await compileCode(socket, buildData(env));
     expect(socket.emit).toHaveBeenLastCalledWith('finished', { ok: true });
   });
 
@@ -290,6 +296,8 @@ describe('job flash snapshot', () => {
 
     ['plain ESP32 app', 'tasmota32', 'tasmota32.factory.bin', () => makeEspImage('ESP32', 0x3f400020, 0x40080084, 55)],
     ['ESP32 variant', 'tasmota32', 'tasmota32.factory.bin', () => { const image = esp32Factory(); image[0x100c] = 5; return image; }],
+    ['ESP32-S2 image in classic ESP32 environment', 'tasmota32', 'tasmota32.factory.bin', () => esp32Factory(true, 2)],
+    ['classic ESP32 image in ESP32-S2 environment', 'tasmota32s2', 'tasmota32s2.factory.bin', () => esp32Factory(true, 0)],
     ['unsupported environment', 'tasmota32c3', 'tasmota32.factory.bin', esp32Factory],
   ])('omits flash metadata for %s but keeps the successful compilation', async (reason, env, name, makeImage) => {
     const image = makeImage();

@@ -10,17 +10,19 @@ const environments = new Map([
   ['tasmota2M', { chipFamily: 'ESP8266', filename: 'tasmota2M.bin', minFlashBytes: 2 * 1024 * 1024, flashSizeNibble: 3 }],
   // Upstream esp8266_4M2M uses eagle.flash.4m2m.ld. ESP8266 encodes 4 MiB as 0x4.
   ['tasmota4M', { chipFamily: 'ESP8266', filename: 'tasmota4M.bin', minFlashBytes: 4 * 1024 * 1024, flashSizeNibble: 4 }],
-  ['tasmota32', { chipFamily: 'ESP32', filename: 'tasmota32.factory.bin', minFlashBytes: 4 * 1024 * 1024 }],
+  ['tasmota32', { chipFamily: 'ESP32', chipId: 0, filename: 'tasmota32.factory.bin', minFlashBytes: 4 * 1024 * 1024 }],
+  ['tasmota32s2', { chipFamily: 'ESP32-S2', chipId: 2, filename: 'tasmota32s2.factory.bin', minFlashBytes: 4 * 1024 * 1024 }],
 ]);
 
 // Both formats use an E9 header, little-endian segment lengths, and the XOR
-// checksum in the last byte of a padded 16-byte block. ESP32 adds a chip ID
-// (zero for classic ESP32), with an optional 32-byte SHA-256 trailer.
-function parseImage(bytes, start, limit, esp32) {
+// checksum in the last byte of a padded 16-byte block. ESP32-family images add
+// a chip ID (0 for classic ESP32, 2 for ESP32-S2) and an optional 32-byte SHA-256 trailer.
+function parseImage(bytes, start, limit, chipId) {
+  const esp32 = chipId !== undefined;
   limit = Math.min(limit, bytes.length);
   let pos = start + (esp32 ? 24 : 8);
   if (pos > limit || bytes[start] !== 0xe9) return;
-  if (esp32 && (bytes.readUInt16LE(start + 12) !== 0 || bytes[start + 23] > 1)) return;
+  if (esp32 && (bytes.readUInt16LE(start + 12) !== chipId || bytes[start + 23] > 1)) return;
   const segments = bytes[start + 1];
   if (segments < 1 || segments > 16) return;
   let checksum = 0xef;
@@ -71,8 +73,8 @@ function isEsp8266Image(bytes, flashSizeNibble) {
   // The byte at +3 packs flash size in the high nibble and frequency below it.
   return bytes.length >= appOffset + 8 &&
     (bytes[3] >>> 4) === flashSizeNibble && (bytes[appOffset + 3] >>> 4) === flashSizeNibble &&
-    parseImage(bytes, 0, appOffset, false) &&
-    parseImage(bytes, appOffset, bytes.length, false)?.hasEsp8266Irom &&
+    parseImage(bytes, 0, appOffset) &&
+    parseImage(bytes, appOffset, bytes.length)?.hasEsp8266Irom &&
     hasValidEbootCrc(bytes);
 }
 
@@ -101,20 +103,20 @@ function parseEsp32Partitions(bytes, start) {
   if (digest.equals(bytes.subarray(pos + 16, pos + recordSize))) return partitions;
 }
 
-function isEsp32FactoryImage(bytes) {
-  // Tasmota classic ESP32's offset-zero merge pads up to the bootloader, then
-  // includes the partition table, safeboot, and ota_0 (the actual build).
+function isEsp32FactoryImage(bytes, chipId) {
+  // Tasmota ESP32 and ESP32-S2 offset-zero merges pad up to the bootloader at
+  // 0x1000, then include the partition table, safeboot, and ota_0 (the build).
   const bootloaderOffset = 0x1000;
   const partitionOffset = 0x8000;
   const safebootOffset = 0x10000;
   const appOffset = 0xe0000;
-  if (!parseImage(bytes, bootloaderOffset, partitionOffset, true) || bytes.length <= appOffset ||
+  if (!parseImage(bytes, bootloaderOffset, partitionOffset, chipId) || bytes.length <= appOffset ||
       !bytes.subarray(0, bootloaderOffset).every(byte => byte === 0xff)) return false;
   const partitions = parseEsp32Partitions(bytes, partitionOffset);
   const safeboot = partitions?.find(({ type, subtype, offset }) => type === 0 && subtype === 0 && offset === safebootOffset);
   const app = partitions?.find(({ type, subtype, offset }) => type === 0 && subtype === 0x10 && offset === appOffset);
-  return safeboot && app && parseImage(bytes, safeboot.offset, safeboot.end, true) &&
-    parseImage(bytes, app.offset, app.end, true);
+  return safeboot && app && parseImage(bytes, safeboot.offset, safeboot.end, chipId) &&
+    parseImage(bytes, app.offset, app.end, chipId);
 }
 
 async function isAbsent(file) {
@@ -136,12 +138,12 @@ async function prepareFlashImage(repo, environment) {
   const previousOutputs = [file, path.join(intermediateDir, 'firmware.bin')];
   // Tasmota's merge action can fail without failing PlatformIO. A later copy
   // must not be allowed to pick up a factory image from an earlier invocation.
-  if (environment === 'tasmota32') previousOutputs.push(path.join(intermediateDir, 'firmware.factory.bin'));
+  if (artifact.chipId !== undefined) previousOutputs.push(path.join(intermediateDir, 'firmware.factory.bin'));
   if (!(await Promise.all(previousOutputs.map(isAbsent))).every(Boolean)) return;
   return { repo, relative, file, artifact };
 }
 
-async function captureFlashImage({ repo, relative, file, artifact: { chipFamily, minFlashBytes, flashSizeNibble } }) {
+async function captureFlashImage({ repo, relative, file, artifact: { chipFamily, chipId, minFlashBytes, flashSizeNibble } }) {
   try {
     const canonicalFile = path.join(await fs.realpath(repo), relative);
     if (await fs.realpath(file) !== canonicalFile || !(await fs.lstat(file)).isFile()) return;
@@ -159,7 +161,9 @@ async function captureFlashImage({ repo, relative, file, artifact: { chipFamily,
       }
       const after = await handle.stat();
       if (after.size !== size || after.mtimeMs !== mtimeMs) return;
-      const valid = chipFamily === 'ESP8266' ? isEsp8266Image(bytes, flashSizeNibble) : isEsp32FactoryImage(bytes);
+      const valid = chipFamily === 'ESP8266'
+        ? isEsp8266Image(bytes, flashSizeNibble)
+        : isEsp32FactoryImage(bytes, chipId);
       if (valid) return { chipFamily, minFlashBytes, bytes };
     } finally {
       await handle.close();
