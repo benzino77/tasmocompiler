@@ -1,4 +1,4 @@
-const fs = jest.genMockFromModule('fs-extra');
+const fs = jest.createMockFromModule('fs-extra');
 
 let fsStatReject = true;
 let fsRemoveReject = true;

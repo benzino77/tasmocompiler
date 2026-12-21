@@ -1,9 +1,9 @@
+import Box from '@mui/material/Box';
 import React, { Component } from 'react';
-import PropTypes from 'prop-types';
 import { ThemeProvider, createTheme } from '@mui/material/styles';
-import { withStyles } from '@mui/styles';
 import Stepper from '@mui/material/Stepper';
 import io from 'socket.io-client';
+import { CompilationClient, readCompilationSession } from './compilationClient';
 import { IntlProvider } from 'react-intl';
 
 import styles from './styles/styles';
@@ -51,17 +51,19 @@ const theme = createTheme({
 class App extends Component {
   constructor(props) {
     super(props);
+    const previousCompilation = readCompilationSession();
     this.state = {
-      activeStep: 0,
-      tags: [],
-      compiling: false,
-      showMessageBox: false,
+      activeStep: previousCompilation ? 4 : 0,
+      tags: previousCompilation?.configuration?.tags || [],
+      compiling: Boolean(previousCompilation),
+      showMessageBox: Boolean(previousCompilation),
       showDownloadLinks: false,
-      compileMessages: '',
-      features: {},
-      network: {},
-      version: {},
-      customParams: '',
+      flashResult: null,
+      compileMessages: previousCompilation?.log || '',
+      features: previousCompilation?.features || {},
+      network: previousCompilation?.configuration?.network || {},
+      version: previousCompilation?.version || {},
+      customParams: previousCompilation?.configuration?.customParams || '',
       tcGUILanguage,
     };
     this.handleNext = this.handleNext.bind(this);
@@ -71,20 +73,13 @@ class App extends Component {
   }
 
   componentDidMount() {
-    const socket = io();
-    socket.on('message', (data) => {
-      this.setState((state) => {
-        let newMessages = state.compileMessages;
-        newMessages = `${newMessages}${data}`;
-        return { compileMessages: newMessages };
-      });
-    });
-
-    socket.on('finished', (data) => {
-      this.setState({ compiling: false, showDownloadLinks: data.ok });
-    });
+    this.compilation = new CompilationClient(io(), (update) => this.setState(update));
 
     this.changeLanguage(this.state.tcGUILanguage);
+  }
+
+  componentWillUnmount() {
+    this.compilation.dispose();
   }
 
   handleNext = (data) => {
@@ -100,41 +95,23 @@ class App extends Component {
       compileMessages: '',
       showMessageBox: false,
       showDownloadLinks: false,
+      flashResult: null,
     }));
   };
 
   handleCompile = (data) => {
-    const uri = '/api/v1/compile';
-
     this.setState(
       {
         compiling: true,
         showMessageBox: true,
         compileMessages: '',
         showDownloadLinks: false,
+        flashResult: null,
         ...data,
       },
       () => {
-        const { compiling, showMessageBox, message, activeStep, tags, compileMessages, ...postData } = this.state;
-
-        fetch(uri, {
-          method: 'POST',
-          body: JSON.stringify(postData),
-          headers: { 'Content-Type': 'application/json' },
-        })
-          .then((res) => res.json())
-          .then((json) => {
-            if (!json.ok) {
-              this.setState((state) => {
-                let newMessages = state.compileMessages;
-                newMessages = `${newMessages}${json.message}`;
-                return { compileMessages: newMessages, compiling: false };
-              });
-            }
-          })
-          .catch((error) => {
-            this.setState({ compileMessages: error.message, compiling: false });
-          });
+        const { network, features, version, customParams, tags } = this.state;
+        this.compilation.start({ network, features, version, customParams, tags });
       }
     );
   };
@@ -150,10 +127,9 @@ class App extends Component {
   };
 
   render() {
-    const { classes } = this.props;
-
-    const { activeStep, tags, compiling, showMessageBox, showDownloadLinks, compileMessages, tcGUILanguage, ...other } =
-      this.state;
+    const {
+      activeStep, tags, compiling, showMessageBox, showDownloadLinks, compileMessages, tcGUILanguage, flashResult, ...other
+    } = this.state;
 
     const bnHandlersProps = {
       backHandler: this.handleBack,
@@ -164,9 +140,9 @@ class App extends Component {
       <ThemeProvider theme={theme}>
         <StyledEngineProvider injectFirst>
           <IntlProvider locale={tcGUILanguage} messages={allMessages[tcGUILanguage]['source']}>
-            <div className={classes.root}>
+            <Box sx={styles.root}>
               <TopAppBar {...this.props} locale={tcGUILanguage} changeLanguage={this.changeLanguage} />
-              <Stepper activeStep={activeStep} orientation='vertical' className={classes.stepper}>
+              <Stepper activeStep={activeStep} orientation='vertical' sx={styles.stepper}>
                 <SourceStep {...this.props} nextHandler={this.handleNext} key={1} />
                 <WifiStep {...this.props} {...bnHandlersProps} key={2} />
                 <FeaturesStep {...this.props} {...bnHandlersProps} key={3} />
@@ -174,6 +150,7 @@ class App extends Component {
                 <VersionStep
                   {...this.props}
                   repoTags={tags}
+                  initialVersion={this.state.version}
                   backHandler={this.handleBack}
                   compileHandler={this.handleCompile}
                   compiling={compiling}
@@ -181,8 +158,10 @@ class App extends Component {
                 />
               </Stepper>
               {showMessageBox && <MessageBox {...this.props} compileMessages={compileMessages} />}
-              {showDownloadLinks && <DownloadLinks {...this.props} features={other.features} />}
-            </div>
+              {showDownloadLinks && (
+                <DownloadLinks {...this.props} features={other.features} version={other.version} flashResult={flashResult} />
+              )}
+            </Box>
           </IntlProvider>
         </StyledEngineProvider>
       </ThemeProvider>
@@ -190,8 +169,4 @@ class App extends Component {
   }
 }
 
-App.propTypes = {
-  classes: PropTypes.oneOfType([PropTypes.object]).isRequired,
-};
-
-export default withStyles(styles(theme))(App);
+export default App;

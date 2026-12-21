@@ -1,5 +1,4 @@
 const express = require('express');
-const bodyParser = require('body-parser');
 const path = require('path');
 const _ = require('lodash');
 const debug = require('debug')('server');
@@ -11,25 +10,37 @@ const server = require('http').createServer(app);
 const io = require('socket.io')(server);
 
 const { isGitRepoAvailable, getRepoTags, cloneRepo, pullRepo } = require('./git/git');
-const { compileCode } = require('./compile/compile');
+const { CompilationJobs } = require('./compile/jobs');
 const { tasmotaRepo, userPlatformioOverrideIni, userConfigOvewrite, tasmotaMinimalBinary } = require('./config/config');
 
 const staticPath = path.join(__dirname, '../build');
-let clientWSSocket;
+const compilationJobs = new CompilationJobs();
 
 io.on('connection', (socket) => {
-  clientWSSocket = socket;
   socket.emit('message', 'Welcome stranger!\n');
+  socket.on('compile:subscribe', (data, reply) => {
+    const result = compilationJobs.subscribe(socket, data);
+    if (typeof reply === 'function') reply(result);
+  });
 });
+server.on('close', () => { compilationJobs.dispose(); });
 
-app.use(bodyParser.json());
-// handle bodyParser error
+app.use(express.json());
+// Keep the API error response and stop dispatch after a parser failure.
 app.use((err, req, res, next) => {
   if (err) {
-    res.status(400).send({ ok: false, message: 'Wrong JSON data passed.' });
+    return res.status(400).send({ ok: false, message: 'Wrong JSON data passed.' });
   }
   next();
 });
+
+app.get('/api/v1/compile/:jobId/flash-image', (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  const image = compilationJobs.getFlashImage(req.params.jobId, req.get('X-Compile-Owner'));
+  if (!image) return res.status(404).end();
+  res.type('application/octet-stream').set('Content-Length', String(image.length)).end(image);
+});
+
 app.use(express.static(staticPath));
 
 app.get('/api/v1/tcversion', (req, res) => {
@@ -58,6 +69,7 @@ app.get('/api/v1/repotags', (req, res) => {
 });
 
 app.get('/api/v1/clonerepo', (req, res) => {
+  if (compilationJobs.active) return res.status(409).send({ ok: false, message: 'A compilation is already in progress.' });
   cloneRepo()
     .then((tags) => {
       res.send({ ok: true, tags });
@@ -68,6 +80,7 @@ app.get('/api/v1/clonerepo', (req, res) => {
 });
 
 app.get('/api/v1/pullrepo', (req, res) => {
+  if (compilationJobs.active) return res.status(409).send({ ok: false, message: 'A compilation is already in progress.' });
   pullRepo()
     .then((tags) => {
       res.send({ ok: true, tags });
@@ -82,30 +95,37 @@ app.post('/api/v1/compile', (req, res) => {
   if (_.isEmpty(req.body) || !requiredKeys.every((e) => e in req.body)) {
     res.status(400).send({ ok: false, message: 'Wrong JSON data passed.' });
   } else {
-    debug(JSON.stringify(req.body, undefined, 2));
-    res.send({ ok: true });
-    compileCode(clientWSSocket, req.body);
+    const { jobId, ownerToken, socketId, ...data } = req.body;
+    const socket = io.sockets.sockets.get(socketId);
+    const { status, ...result } = compilationJobs.start(socket, { jobId, ownerToken }, data);
+    res.status(status).send(result);
   }
 });
 
 app.get('/download/:fileName', (req, res) => {
-  if (req.params.fileName === 'platformio_override.ini') {
+  const { fileName } = req.params;
+  // This route accepts one filename, never a decoded path.
+  if (fileName === '.' || fileName === '..' || /[/\\\0]/.test(fileName)) {
+    return res.status(400).send({ ok: false, message: 'Invalid download filename.' });
+  }
+
+  if (fileName === 'platformio_override.ini') {
     res.download(userPlatformioOverrideIni);
     return;
   }
 
-  if (req.params.fileName === 'user_config_override.h') {
+  if (fileName === 'user_config_override.h') {
     res.download(userConfigOvewrite);
     return;
   }
 
-  if (req.params.fileName === tasmotaMinimalBinary.split('/').pop()) {
+  if (fileName === tasmotaMinimalBinary.split('/').pop()) {
     res.download(tasmotaMinimalBinary);
     return;
   }
 
-  const firmwareFile = path.resolve(tasmotaRepo, `build_output/firmware/${req.params.fileName}`);
+  const firmwareFile = path.resolve(tasmotaRepo, `build_output/firmware/${fileName}`);
   res.download(firmwareFile);
 });
 
-module.exports = { server };
+module.exports = { server, compilationJobs };

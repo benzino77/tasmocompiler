@@ -1,3 +1,5 @@
+import Box from '@mui/material/Box';
+import styles from '../../../styles/styles';
 import React, { Component } from 'react';
 import PropTypes from 'prop-types';
 import Step from '@mui/material/Step';
@@ -188,11 +190,11 @@ class FeaturesStep extends Component {
 
   render() {
     const { board, ...tempState } = this.state.features;
-    const { classes, nextHandler, backHandler, ...other } = this.props;
+    const { nextHandler, backHandler, ...other } = this.props;
     const Wire = ({ children, ...props }) => children(props);
     return (
       <Step {...other}>
-        <StepLabel classes={{ label: classes.stepLabel }}>
+        <StepLabel sx={styles.stepLabel}>
           <FormattedMessage id='stepFeaturesTitle' />
         </StepLabel>
         <StepContent>
@@ -200,11 +202,11 @@ class FeaturesStep extends Component {
             <FormattedMessage id='stepFeaturesBoardDesc' />
           </Typography>
 
-          <div className={classes.actionsContainer}>
+          <Box sx={styles.actionsContainer}>
             <FormControl>
               {availableBoardChipTypes.map((chipType, idx) => {
                 return (
-                  <div className={classes.chipTypesContainer} key={chipType.name}>
+                  <Box sx={styles.chipTypesContainer} key={chipType.name}>
                     <Typography>{chipType.name.toUpperCase()}</Typography>
                     <RadioGroup
                       row
@@ -222,14 +224,14 @@ class FeaturesStep extends Component {
                             <Wire value={name} key={item.name}>
                               {(props) => (
                                 <Tooltip title={tooltip ? <FormattedMessage id={tooltip} /> : ''}>
-                                  <div className={classes.radioContainer}>
+                                  <Box sx={styles.radioContainer}>
                                     <FormControlLabel
                                       control={<Radio />}
                                       label={description}
                                       labelPlacement='end'
                                       {...props}
                                     />
-                                  </div>
+                                  </Box>
                                 </Tooltip>
                               )}
                             </Wire>
@@ -237,13 +239,13 @@ class FeaturesStep extends Component {
                         );
                       })}
                     </RadioGroup>
-                    {idx < availableBoardChipTypes.length - 1 && <Divider className={classes.boardsDivider} />}
-                  </div>
+                    {idx < availableBoardChipTypes.length - 1 && <Divider sx={styles.boardsDivider} />}
+                  </Box>
                 );
               })}
             </FormControl>
-          </div>
-          <div className={classes.featuresHeaderContainer}>
+          </Box>
+          <Box sx={styles.featuresHeaderContainer}>
             <Typography>
               <FormattedMessage id='stepFeaturesDesc' />
             </Typography>
@@ -256,14 +258,14 @@ class FeaturesStep extends Component {
                 <LinkIcon color='primary' />
               </a>
             </Tooltip>
-          </div>
-          <div className={classes.actionsContainer}>
+          </Box>
+          <Box sx={styles.actionsContainer}>
             {availableFeatures.map(
               (item) =>
                 item.show &&
                 (item.boards.includes(board.name) || item.boards.includes('all')) && (
                   <FeaturesSelector
-                    classes={classes}
+
                     // value={this.state[item.name]}
                     value={tempState[item.name]}
                     item={item}
@@ -272,15 +274,15 @@ class FeaturesStep extends Component {
                   />
                 )
             )}
-          </div>
-          <div className={classes.actionsContainer}>
-            <div className={classes.wrapper}>
+          </Box>
+          <Box sx={styles.actionsContainer}>
+            <Box sx={styles.wrapper}>
               <BackButton disabled={false} onClick={this.handleBack} />
-            </div>
-            <div className={classes.wrapper}>
+            </Box>
+            <Box sx={styles.wrapper}>
               <NextButton disabled={false} onClick={this.handleNext} />
-            </div>
-          </div>
+            </Box>
+          </Box>
         </StepContent>
       </Step>
     );
@@ -288,7 +290,6 @@ class FeaturesStep extends Component {
 }
 
 FeaturesStep.propTypes = {
-  classes: PropTypes.oneOfType([PropTypes.object]).isRequired,
   nextHandler: PropTypes.func.isRequired,
   backHandler: PropTypes.func.isRequired,
 };

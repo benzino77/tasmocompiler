@@ -1,3 +1,5 @@
+import Box from '@mui/material/Box';
+import styles from '../../styles/styles';
 import React, { Component } from 'react';
 import PropTypes from 'prop-types';
 import AppBar from '@mui/material/AppBar';
@@ -40,28 +42,28 @@ class TopAppBar extends Component {
   };
 
   render() {
-    const { classes, locale, changeLanguage, ...other } = this.props;
+    const { locale, changeLanguage, ...other } = this.props;
     const { version, anchorEl } = this.state;
 
     return (
-      <div className={classes.root}>
-        {/* <AppBar position="static" color="default" {...other} className={classes.appbar}> */}
+      <Box sx={styles.root}>
+        {/* <AppBar position="static" color="default" {...other} sx={styles.appbar}> */}
         <AppBar {...other} position='static' color='primary'>
-          <Toolbar className={classes.toolbar}>
+          <Toolbar sx={styles.toolbar}>
             <Typography variant='h6' color='inherit'>
               TasmoCompiler {version}
             </Typography>
 
-            <div className={classes.toolbarRight}>
+            <Box sx={styles.toolbarRight}>
               <Tooltip title={<FormattedMessage id='headerProjectGithubPageTooltip' />}>
-                <div className={classes.projectPageContainer}>
+                <Box sx={styles.projectPageContainer}>
                   <a href='https://github.com/benzino77/tasmocompiler' target='_blank' rel='noopener noreferrer'>
-                    <GitHub className={classes.projectPageImg} />
+                    <GitHub sx={styles.projectPageImg} />
                   </a>
-                </div>
+                </Box>
               </Tooltip>
-              <div
-                className={classes.language}
+              <Box
+                sx={styles.language}
                 role='button'
                 tabIndex={0}
                 aria-controls='langs-menu'
@@ -69,14 +71,14 @@ class TopAppBar extends Component {
                 onClick={this.handleOpen}
                 onKeyPress={this.handleOpen}
               >
-                <Typography color='inherit' className={classes.language}>
+                <Typography color='inherit' sx={styles.language}>
                   {allMessages[locale].nativeName}
-                  <LanguageIcon className={classes.rightIcon} />
+                  <LanguageIcon sx={styles.rightIcon} />
                 </Typography>
-              </div>
-            </div>
+              </Box>
+            </Box>
             <Menu
-              className={classes.languageList}
+              sx={styles.languageList}
               id='langs-menu'
               anchorEl={anchorEl}
               open={Boolean(anchorEl)}
@@ -89,21 +91,20 @@ class TopAppBar extends Component {
                 .map((lang) => {
                   return (
                     <MenuItem onClick={() => this.handleClose(lang, locale)} key={lang} selected={locale === lang}>
-                      <img src={allMessages[lang].flag} alt='' className={classes.flagIcon} />
-                      <div className={classes.languageName}>{allMessages[lang].nativeName}</div>
+                      <Box component='img' src={allMessages[lang].flag} alt='' sx={styles.flagIcon} />
+                      <Box sx={styles.languageName}>{allMessages[lang].nativeName}</Box>
                     </MenuItem>
                   );
                 })}
             </Menu>
           </Toolbar>
         </AppBar>
-      </div>
+      </Box>
     );
   }
 }
 
 TopAppBar.propTypes = {
-  classes: PropTypes.oneOfType([PropTypes.object]).isRequired,
   locale: PropTypes.string.isRequired,
   changeLanguage: PropTypes.func.isRequired,
 };

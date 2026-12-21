@@ -1,3 +1,5 @@
+import Box from '@mui/material/Box';
+import styles from '../../styles/styles';
 import React, { Component } from 'react';
 import PropTypes from 'prop-types';
 import Step from '@mui/material/Step';
@@ -52,7 +54,7 @@ class CustomParametersStep extends Component {
   }
 
   render() {
-    const { classes, nextHandler, backHandler, ...other } = this.props;
+    const { nextHandler, backHandler, ...other } = this.props;
     const { customParams } = this.state;
     const placeholder =
       '#ifdef USE_MCP230xx\n #undef USE_MCP230xx\n#endif\n#define USE_MCP230xx\n\n' +
@@ -60,15 +62,15 @@ class CustomParametersStep extends Component {
 
     return (
       <Step {...other}>
-        <StepLabel classes={{ label: classes.stepLabel }}>
+        <StepLabel sx={styles.stepLabel}>
           <FormattedMessage id='stepCustomParamsTitle' />
         </StepLabel>
         <StepContent>
           <Typography>
             <FormattedMessage values={{ filename: <em>user_config_override.h</em> }} id='stepCustomParamsDesc' />
           </Typography>
-          <form noValidate autoComplete='off'>
-            <div className={classes.actionsContainer}>
+          <Box component='form' noValidate autoComplete='off'>
+            <Box sx={styles.actionsContainer}>
               <TextField
                 // id='reg_customParams'
                 placeholder={placeholder}
@@ -78,26 +80,22 @@ class CustomParametersStep extends Component {
                 multiline
                 minRows={9}
                 maxRows={9}
-                className={classes.multiTextField}
+                sx={styles.multiTextField}
                 value={customParams}
                 onChange={this.handleChange}
                 margin='normal'
-                InputProps={{
-                  classes: {
-                    input: classes.inputFont,
-                  },
-                }}
+                slotProps={{ input: { sx: styles.inputFont } }}
               />
-            </div>
-          </form>
-          <div className={classes.actionsContainer}>
-            <div className={classes.wrapper}>
+            </Box>
+          </Box>
+          <Box sx={styles.actionsContainer}>
+            <Box sx={styles.wrapper}>
               <BackButton disabled={false} onClick={this.handleBack} />
-            </div>
-            <div className={classes.wrapper}>
+            </Box>
+            <Box sx={styles.wrapper}>
               <NextButton disabled={false} onClick={this.handleNext} />
-            </div>
-          </div>
+            </Box>
+          </Box>
         </StepContent>
       </Step>
     );
@@ -105,7 +103,6 @@ class CustomParametersStep extends Component {
 }
 
 CustomParametersStep.propTypes = {
-  classes: PropTypes.oneOfType([PropTypes.object]).isRequired,
   pstate: PropTypes.oneOfType([PropTypes.object]).isRequired,
   nextHandler: PropTypes.func.isRequired,
   backHandler: PropTypes.func.isRequired,

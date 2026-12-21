@@ -37,7 +37,13 @@ The easiest way is to look at the screenshots (the whole process is five steps o
 
 The links to download these files will show up under _Compiling progress_ field (look at the bottom of the last screenshot). **These links will show up only when compilation is successful**.
 
-You have to upload only `firmware.bin` or `firmware.bin.gz` file to your device. How to do that is perfeclty described on [Tasmota docs](https://tasmota.github.io/docs/Upgrading/).
+For an existing Tasmota installation, use the device's [Firmware Upgrade page](https://tasmota.github.io/docs/Upgrading/) with the appropriate `firmware.bin` or `firmware.bin.gz` download.
+
+For a first installation or recovery on supported builds, use **Flash via USB** after compilation. Plug the ESP device or USB-to-serial adapter into the computer running the browser (not the Docker host if it is remote). Select the correct port and confirm the installation. Full-chip erase is not offered; writing the new image can still overwrite existing settings, so back them up first.
+
+Browser flashing is available for Generic ESP8266 (`tasmota`, at least 1 MiB flash), Shelly-type ESP8266 (`tasmota2M`, at least 2 MiB flash), Wemos/NodeMCU ESP8266 (`tasmota4M`, at least 4 MiB flash), Generic dual-core classic ESP32 (`tasmota32`, at least 4 MiB flash), and ESP32-S2 (`tasmota32s2`, at least 4 MiB flash). ESP32-S2 boards connected over native USB-OTG require a manual reset after flashing. Do not use browser flashing on devices with Secure Boot or flash encryption enabled.
+
+Use a browser with Web Serial, such as desktop Chrome or Edge. Local Docker access at `http://localhost:3000` works without HTTPS or USB passthrough. For remote access, use HTTPS with a trusted certificate or an SSH tunnel to localhost. A plain HTTP LAN address does not support Web Serial; manual downloads are still available.
 
 ![Step01](./docs/images/step01.png)
 ![Step02](./docs/images/step02.png)
@@ -74,14 +80,19 @@ Then point your browser to http://localhost:8080
 
 ##### Less easy way
 
-1. Install `NodeJS` and `Python 3.6.x` or later
-2. Install [`yarn`](https://yarnpkg.com/en/docs/install)
-3. Install [`platformio`](https://docs.platformio.org/en/latest/installation.html)
-4. Clone/download the repository from github and change directory to the cloned repo
-5. run `yarn install`
-6. run `yarn build`
+1. Install Node.js 22 (22.22.2 or newer, with the latest patch selected by `.nvmrc`) and Python 3
+2. Install [`platformio`](https://docs.platformio.org/en/latest/installation.html)
+3. Clone/download the repository from github and change directory to the cloned repo
+4. With [nvm](https://github.com/nvm-sh/nvm), run `nvm install` and `nvm use` from the repository directory
+5. run `npm ci`
+6. run `npm run build`
 7. run `node server/app.js`
 8. point your browser to http://localhost:3000
+
+##### Development
+
+For local development, testing and dependency updates, see the
+[development guide](docs/DEVELOPMENT.md).
 
 #### How to use "Custom parameters"?
 
