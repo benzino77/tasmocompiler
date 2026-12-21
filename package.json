@@ -1,6 +1,6 @@
 {
   "name": "tasmocompiler",
-  "version": "14.0.0-dev",
+  "version": "14.1.0",
   "private": true,
   "engines": {
     "node": ">=22.22.2 <23"
