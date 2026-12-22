@@ -41,9 +41,9 @@ with PlatformIO, typically in the Docker image.
 
 ## Browser USB flashing
 
-Use separate ESP8266, classic ESP32, and ESP32-S2 test boards for hardware
+Use separate ESP8266, classic ESP32 (including ESP32-CAM), and ESP32-S2 test boards for hardware
 verification. Build real firmware for `tasmota`, `tasmota2M`, `tasmota4M`,
-`tasmota32`, and `tasmota32s2`. The ESP8266 layouts require at least 1, 2, and
+`tasmota32`, `tasmota32-webcam`, and `tasmota32s2`. The ESP8266 layouts require at least 1, 2, and
 4 MiB of flash respectively; ESP32 and ESP32-S2 require at least 4 MiB. Serial
 flash uses the raw ESP8266 images and the merged ESP32/ESP32-S2 factory images.
 ESP32-S2 boards flashed over native USB-OTG require a manual reset to exit
