@@ -166,6 +166,8 @@ describe('job flash snapshot', () => {
     ['ESP8266 4MB', 'tasmota4M', 'tasmota4M.bin', 'ESP8266', 4194304, () => esp8266Image(4)],
     ['ESP32 with SHA-256 trailers', 'tasmota32', 'tasmota32.factory.bin', 'ESP32', 4194304, esp32Factory],
     ['ESP32 without SHA-256 trailers', 'tasmota32', 'tasmota32.factory.bin', 'ESP32', 4194304, () => esp32Factory(false)],
+    ['ESP32-CAM with SHA-256 trailers', 'tasmota32-webcam', 'tasmota32-webcam.factory.bin', 'ESP32', 4194304, esp32Factory],
+    ['ESP32-CAM without SHA-256 trailers', 'tasmota32-webcam', 'tasmota32-webcam.factory.bin', 'ESP32', 4194304, () => esp32Factory(false)],
     ['ESP32-S2 with SHA-256 trailers', 'tasmota32s2', 'tasmota32s2.factory.bin', 'ESP32-S2', 4194304, () => esp32Factory(true, 2)],
     ['ESP32-S2 without SHA-256 trailers', 'tasmota32s2', 'tasmota32s2.factory.bin', 'ESP32-S2', 4194304, () => esp32Factory(false, 2)],
   ])('captures a newly generated %s serial image before resolving', async (label, env, name, chipFamily, minFlashBytes, makeImage) => {
@@ -190,6 +192,7 @@ describe('job flash snapshot', () => {
 
   it.each([
     ['tasmota32', 'tasmota32.factory.bin', () => esp32Factory()],
+    ['tasmota32-webcam', 'tasmota32-webcam.factory.bin', () => esp32Factory()],
     ['tasmota32s2', 'tasmota32s2.factory.bin', () => esp32Factory(true, 2)],
   ])('does not expose a newly copied %s output if the intermediate factory image was stale', async (env, filename, makeImage) => {
     const intermediate = path.join(mockRepo, '.pio', 'build', env, 'firmware.factory.bin');
@@ -297,6 +300,7 @@ describe('job flash snapshot', () => {
     ['plain ESP32 app', 'tasmota32', 'tasmota32.factory.bin', () => makeEspImage('ESP32', 0x3f400020, 0x40080084, 55)],
     ['ESP32 variant', 'tasmota32', 'tasmota32.factory.bin', () => { const image = esp32Factory(); image[0x100c] = 5; return image; }],
     ['ESP32-S2 image in classic ESP32 environment', 'tasmota32', 'tasmota32.factory.bin', () => esp32Factory(true, 2)],
+    ['ESP32-S2 image in ESP32-CAM environment', 'tasmota32-webcam', 'tasmota32-webcam.factory.bin', () => esp32Factory(true, 2)],
     ['classic ESP32 image in ESP32-S2 environment', 'tasmota32s2', 'tasmota32s2.factory.bin', () => esp32Factory(true, 0)],
     ['unsupported environment', 'tasmota32c3', 'tasmota32.factory.bin', esp32Factory],
   ])('omits flash metadata for %s but keeps the successful compilation', async (reason, env, name, makeImage) => {
