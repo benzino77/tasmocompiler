@@ -11,6 +11,7 @@ const environments = new Map([
   // Upstream esp8266_4M2M uses eagle.flash.4m2m.ld. ESP8266 encodes 4 MiB as 0x4.
   ['tasmota4M', { chipFamily: 'ESP8266', filename: 'tasmota4M.bin', minFlashBytes: 4 * 1024 * 1024, flashSizeNibble: 4 }],
   ['tasmota32', { chipFamily: 'ESP32', chipId: 0, filename: 'tasmota32.factory.bin', minFlashBytes: 4 * 1024 * 1024 }],
+  ['tasmota32-webcam', { chipFamily: 'ESP32', chipId: 0, filename: 'tasmota32-webcam.factory.bin', minFlashBytes: 4 * 1024 * 1024 }],
   ['tasmota32s2', { chipFamily: 'ESP32-S2', chipId: 2, filename: 'tasmota32s2.factory.bin', minFlashBytes: 4 * 1024 * 1024 }],
 ]);
 
