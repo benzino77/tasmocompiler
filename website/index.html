@@ -1,0 +1,1911 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>TasmoCompiler — Build &amp; flash custom Tasmota firmware from your browser</title>
+  <meta name="description" content="A self-hosted web GUI for compiling and flashing Tasmota firmware via Web Serial — no PlatformIO, no esptool, no local toolchain.">
+  <meta name="theme-color" content="#09090b">
+  <meta property="og:title" content="TasmoCompiler — Build & flash custom Tasmota firmware from your browser">
+  <meta property="og:description" content="A self-hosted web GUI for compiling and flashing Tasmota firmware via Web Serial — no PlatformIO, no esptool, no local toolchain.">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://tasmocompiler.com/">
+  <link rel="canonical" href="https://tasmocompiler.com/">
+  <link rel="icon" type="image/svg+xml" href="assets/logo-symbol.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #09090b;
+      --bg-elevated: #111116;
+      --bg-surface: rgba(255, 255, 255, 0.03);
+      --bg-surface-hover: rgba(255, 255, 255, 0.06);
+      --border: rgba(255, 255, 255, 0.08);
+      --border-strong: rgba(255, 255, 255, 0.14);
+      --text: #f4f4f5;
+      --text-muted: #a1a1aa;
+      --text-dim: #71717a;
+      --accent: #6366f1;
+      --accent-soft: #818cf8;
+      --cyan: #22d3ee;
+      --emerald: #10b981;
+      --amber: #f59e0b;
+      --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --radius-sm: 8px;
+      --radius-md: 12px;
+      --radius-lg: 16px;
+      --max-w: 1160px;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html {
+      scroll-behavior: smooth;
+      background-color: var(--bg);
+      color: var(--text);
+      font-family: var(--font-sans);
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background:
+        radial-gradient(ellipse 70% 42% at 50% -8%, rgba(99, 102, 241, 0.22), transparent 68%),
+        radial-gradient(ellipse 45% 32% at 85% 14%, rgba(34, 211, 238, 0.11), transparent 60%),
+        var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+      overflow-x: hidden;
+    }
+
+    .bg-grid {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: -1;
+      background-image:
+        linear-gradient(to right, rgba(255, 255, 255, 0.025) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(255, 255, 255, 0.025) 1px, transparent 1px);
+      background-size: 48px 48px;
+      mask-image: radial-gradient(ellipse 80% 55% at 50% 0%, #000 30%, transparent 100%);
+      -webkit-mask-image: radial-gradient(ellipse 80% 55% at 50% 0%, #000 30%, transparent 100%);
+    }
+
+    a {
+      color: inherit;
+      text-decoration: none;
+    }
+
+    code, pre, .mono {
+      font-family: var(--font-mono);
+    }
+
+    :focus-visible {
+      outline: 2px solid var(--accent-soft);
+      outline-offset: 2px;
+    }
+
+    .container {
+      width: 100%;
+      max-width: var(--max-w);
+      margin: 0 auto;
+      padding: 0 24px;
+    }
+
+    /* Navigation */
+    .nav {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      background: rgba(9, 9, 11, 0.78);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .nav-inner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      height: 64px;
+      gap: 16px;
+    }
+
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 600;
+      font-size: 0.95rem;
+      letter-spacing: -0.01em;
+    }
+
+    .brand img {
+      width: 28px;
+      height: 28px;
+      display: block;
+      filter: drop-shadow(0 0 10px rgba(99, 102, 241, 0.45));
+    }
+
+    .brand-tag {
+      font-family: var(--font-mono);
+      font-size: 0.68rem;
+      color: var(--accent-soft);
+      background: rgba(99, 102, 241, 0.12);
+      border: 1px solid rgba(99, 102, 241, 0.28);
+      padding: 2px 7px;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+
+    .nav-links {
+      display: flex;
+      align-items: center;
+      gap: 24px;
+      font-size: 0.875rem;
+      color: var(--text-muted);
+    }
+
+    .nav-links a {
+      transition: color 0.15s ease;
+    }
+
+    .nav-links a:hover {
+      color: var(--text);
+    }
+
+    .nav-github {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 7px 13px;
+      border-radius: var(--radius-sm);
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid var(--border-strong);
+      color: var(--text) !important;
+      font-size: 0.825rem;
+      font-weight: 500;
+      transition: background 0.15s ease, border-color 0.15s ease;
+    }
+
+    .nav-github:hover {
+      background: rgba(255, 255, 255, 0.1);
+      border-color: rgba(255, 255, 255, 0.24);
+    }
+
+    /* Buttons */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 10px 18px;
+      border-radius: var(--radius-sm);
+      font-size: 0.875rem;
+      font-weight: 500;
+      border: 1px solid transparent;
+      cursor: pointer;
+      transition: all 0.16s ease;
+      white-space: nowrap;
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      color: #ffffff;
+      box-shadow: 0 1px 0 rgba(255, 255, 255, 0.2) inset, 0 8px 24px -6px rgba(99, 102, 241, 0.55);
+    }
+
+    .btn-primary:hover {
+      background: #4f46e5;
+      transform: translateY(-1px);
+    }
+
+    .btn-secondary {
+      background: var(--bg-surface);
+      color: var(--text);
+      border-color: var(--border-strong);
+    }
+
+    .btn-secondary:hover {
+      background: var(--bg-surface-hover);
+      border-color: rgba(255, 255, 255, 0.24);
+    }
+
+    /* Hero */
+    .hero {
+      padding: 72px 0 64px;
+    }
+
+    .hero-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+      gap: 48px;
+      align-items: center;
+    }
+
+    .hero-grid > *,
+    .pipeline-grid > * {
+      min-width: 0;
+    }
+
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 5px 12px;
+      border-radius: 999px;
+      background: rgba(99, 102, 241, 0.1);
+      border: 1px solid rgba(99, 102, 241, 0.28);
+      color: #c7d2fe;
+      font-family: var(--font-mono);
+      font-size: 0.75rem;
+      margin-bottom: 20px;
+    }
+
+    .status-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--emerald);
+      box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.22);
+      flex-shrink: 0;
+    }
+
+    .hero h1 {
+      margin: 0 0 18px;
+      font-size: clamp(2.15rem, 4.2vw, 3.35rem);
+      font-weight: 700;
+      line-height: 1.08;
+      letter-spacing: -0.035em;
+      background: linear-gradient(180deg, #ffffff 35%, #a1a1aa 100%);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+    }
+
+    .hero-sub {
+      margin: 0 0 28px;
+      font-size: 1.02rem;
+      color: var(--text-muted);
+      max-width: 550px;
+    }
+
+    .hero-sub code {
+      color: #c7d2fe;
+      background: rgba(99, 102, 241, 0.14);
+      padding: 2px 6px;
+      border-radius: 5px;
+      font-size: 0.88em;
+    }
+
+    .hero-sub strong {
+      color: var(--text);
+      font-weight: 500;
+    }
+
+    .hero-cmd {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      background: #0c0c10;
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-md);
+      padding: 8px 8px 8px 16px;
+      margin-bottom: 22px;
+      max-width: 560px;
+      box-shadow: 0 12px 32px -12px rgba(0, 0, 0, 0.7);
+    }
+
+    .hero-cmd-code {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+      font-family: var(--font-mono);
+      font-size: 0.82rem;
+      color: var(--cyan);
+      overflow-x: auto;
+      white-space: nowrap;
+      scrollbar-width: none;
+    }
+
+    .hero-cmd-code::-webkit-scrollbar { display: none; }
+
+    .hero-cmd-prompt {
+      color: var(--text-dim);
+      user-select: none;
+    }
+
+    .copy-btn {
+      flex-shrink: 0;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 7px 12px;
+      border-radius: 7px;
+      background: rgba(99, 102, 241, 0.18);
+      border: 1px solid rgba(99, 102, 241, 0.38);
+      color: #e0e7ff;
+      font-family: var(--font-mono);
+      font-size: 0.75rem;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .copy-btn:hover {
+      background: rgba(99, 102, 241, 0.3);
+      border-color: rgba(129, 140, 248, 0.6);
+    }
+
+    .copy-btn.copied {
+      background: rgba(16, 185, 129, 0.18);
+      border-color: rgba(16, 185, 129, 0.45);
+      color: #6ee7b7;
+    }
+
+    .hero-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 26px;
+    }
+
+    .hero-badges {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .badge-wrap {
+      display: inline-flex;
+      align-items: center;
+      padding: 3px 4px;
+      border-radius: 6px;
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid var(--border);
+      transition: border-color 0.15s ease;
+    }
+
+    .badge-wrap:hover {
+      border-color: var(--border-strong);
+    }
+
+    .badge-wrap img {
+      display: block;
+      height: 22px;
+      border-radius: 3px;
+    }
+
+    .chip-meta {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 6px;
+      background: rgba(34, 211, 238, 0.07);
+      border: 1px solid rgba(34, 211, 238, 0.24);
+      font-family: var(--font-mono);
+      font-size: 0.74rem;
+      color: var(--cyan);
+    }
+
+    /* Terminal Card in Hero */
+    .terminal-card {
+      position: relative;
+      border-radius: var(--radius-lg);
+      background: #0c0c10;
+      border: 1px solid var(--border-strong);
+      overflow: hidden;
+      box-shadow:
+        0 0 0 1px rgba(99, 102, 241, 0.12),
+        0 24px 64px -18px rgba(0, 0, 0, 0.85),
+        0 0 80px -24px rgba(99, 102, 241, 0.28);
+    }
+
+    .terminal-card::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: 10%;
+      right: 10%;
+      height: 1px;
+      background: linear-gradient(90deg, transparent, rgba(129, 140, 248, 0.75), rgba(34, 211, 238, 0.65), transparent);
+    }
+
+    .terminal-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 11px 16px;
+      background: rgba(255, 255, 255, 0.025);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .window-dots {
+      display: flex;
+      gap: 7px;
+    }
+
+    .window-dots span {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.14);
+    }
+
+    .window-dots span:nth-child(1) { background: rgba(244, 63, 94, 0.65); }
+    .window-dots span:nth-child(2) { background: rgba(245, 158, 11, 0.65); }
+    .window-dots span:nth-child(3) { background: rgba(16, 185, 129, 0.65); }
+
+    .terminal-title {
+      font-family: var(--font-mono);
+      font-size: 0.74rem;
+      color: var(--text-dim);
+    }
+
+    .terminal-replay {
+      background: transparent;
+      border: 1px solid var(--border);
+      color: var(--text-dim);
+      font-family: var(--font-mono);
+      font-size: 0.7rem;
+      padding: 2px 8px;
+      border-radius: 5px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .terminal-replay:hover {
+      color: var(--text);
+      border-color: var(--border-strong);
+    }
+
+    .terminal-body {
+      padding: 18px 20px 20px;
+      font-family: var(--font-mono);
+      font-size: 0.78rem;
+      line-height: 1.75;
+      color: var(--text-muted);
+      min-height: 290px;
+      max-width: 100%;
+      overflow-x: auto;
+    }
+
+    .log-line {
+      opacity: 0;
+      transform: translateY(3px);
+      transition: opacity 0.22s ease, transform 0.22s ease;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .log-line.visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    .c-prompt { color: var(--accent-soft); }
+    .c-dim { color: var(--text-dim); }
+    .c-cyan { color: var(--cyan); }
+    .c-ok { color: var(--emerald); font-weight: 600; }
+    .c-amber { color: var(--amber); }
+
+    /* Section Header */
+    section.block {
+      padding: 72px 0;
+      border-top: 1px solid var(--border);
+    }
+
+    .section-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 16px;
+      margin-bottom: 32px;
+    }
+
+    .section-kicker {
+      font-family: var(--font-mono);
+      font-size: 0.75rem;
+      color: var(--accent-soft);
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      margin-bottom: 8px;
+    }
+
+    .section-head h2 {
+      margin: 0;
+      font-size: clamp(1.5rem, 2.6vw, 2.05rem);
+      font-weight: 700;
+      letter-spacing: -0.025em;
+      color: var(--text);
+    }
+
+    .section-hint {
+      font-family: var(--font-mono);
+      font-size: 0.76rem;
+      color: var(--text-dim);
+    }
+
+    /* Interactive Pipeline */
+    .pipeline-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 320px) minmax(0, 1fr);
+      gap: 24px;
+      align-items: start;
+    }
+
+    .step-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .step-btn {
+      width: 100%;
+      text-align: left;
+      padding: 13px 15px;
+      border-radius: var(--radius-md);
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      color: var(--text-muted);
+      cursor: pointer;
+      display: flex;
+      align-items: flex-start;
+      gap: 12px;
+      transition: all 0.16s ease;
+    }
+
+    .step-btn:hover {
+      background: var(--bg-surface-hover);
+      border-color: var(--border-strong);
+      color: var(--text);
+    }
+
+    .step-btn.active {
+      background: rgba(99, 102, 241, 0.13);
+      border-color: rgba(99, 102, 241, 0.5);
+      color: var(--text);
+      box-shadow: inset 3px 0 0 var(--accent-soft);
+    }
+
+    .step-num {
+      font-family: var(--font-mono);
+      font-size: 0.74rem;
+      font-weight: 600;
+      color: var(--text-dim);
+      padding-top: 2px;
+      flex-shrink: 0;
+    }
+
+    .step-btn.active .step-num {
+      color: var(--accent-soft);
+    }
+
+    .step-title {
+      display: block;
+      font-size: 0.9rem;
+      font-weight: 600;
+      line-height: 1.3;
+    }
+
+    .step-short {
+      display: block;
+      font-size: 0.78rem;
+      color: var(--text-dim);
+      margin-top: 3px;
+      line-height: 1.4;
+    }
+
+    .step-btn.active .step-short {
+      color: var(--text-muted);
+    }
+
+    /* Pipeline Browser Frame */
+    .stage-frame {
+      border-radius: var(--radius-lg);
+      background: #0d0d12;
+      border: 1px solid var(--border-strong);
+      overflow: hidden;
+      box-shadow: 0 24px 60px -20px rgba(0, 0, 0, 0.85);
+    }
+
+    .stage-chrome {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 11px 16px;
+      background: rgba(255, 255, 255, 0.03);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .stage-url {
+      flex: 1;
+      max-width: 280px;
+      text-align: center;
+      font-family: var(--font-mono);
+      font-size: 0.75rem;
+      color: var(--text-muted);
+      background: rgba(0, 0, 0, 0.45);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 3px 12px;
+    }
+
+    .stage-controls {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .stage-counter {
+      font-family: var(--font-mono);
+      font-size: 0.74rem;
+      color: var(--accent-soft);
+      margin-right: 4px;
+    }
+
+    .icon-btn {
+      width: 28px;
+      height: 28px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.03);
+      color: var(--text-muted);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      font-size: 0.9rem;
+      line-height: 1;
+    }
+
+    .icon-btn:hover {
+      background: rgba(255, 255, 255, 0.09);
+      border-color: var(--border-strong);
+      color: var(--text);
+    }
+
+    /* Live Vector App Preview (Evergreen, Version-Free TasmoCompiler UI) */
+    .stage-viewport {
+      background: #14141b;
+      padding: 14px;
+    }
+
+    .app-mock {
+      border-radius: 10px;
+      overflow: hidden;
+      background: #ffffff;
+      color: #1e293b;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+      min-height: 390px;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .app-topbar {
+      background: #3f51b5;
+      color: #ffffff;
+      padding: 11px 18px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 0.88rem;
+      font-weight: 600;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.16);
+    }
+
+    .app-brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 9px;
+    }
+
+    .app-brand-icon {
+      width: 22px;
+      height: 22px;
+      padding: 2px;
+      border-radius: 5px;
+      background: #ffffff;
+      display: block;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.22);
+    }
+
+    .app-topbar-right {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 0.75rem;
+      font-weight: 500;
+      opacity: 0.92;
+    }
+
+    .app-body {
+      padding: 18px 20px 20px;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      font-size: 0.8rem;
+    }
+
+    .mui-step {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      color: #64748b;
+      font-weight: 500;
+    }
+
+    .mui-step.active,
+    .mui-step.done {
+      color: #0f172a;
+      font-weight: 600;
+    }
+
+    .mui-badge {
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      background: #94a3b8;
+      color: #ffffff;
+      font-size: 0.7rem;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .mui-step.active .mui-badge,
+    .mui-step.done .mui-badge {
+      background: #3f51b5;
+    }
+
+    .mui-panel {
+      margin-left: 10px;
+      padding: 6px 0 10px 20px;
+      border-left: 1px solid #cbd5e1;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .mui-hint {
+      margin: 0;
+      color: #334155;
+      font-size: 0.8rem;
+    }
+
+    .mui-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+    }
+
+    .mui-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 7px 14px;
+      border-radius: 4px;
+      background: #3f51b5;
+      color: #ffffff;
+      font-size: 0.72rem;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      box-shadow: 0 2px 4px rgba(63, 81, 181, 0.3);
+    }
+
+    .mui-btn.outline {
+      background: #f1f5f9;
+      color: #334155;
+      box-shadow: none;
+      border: 1px solid #cbd5e1;
+    }
+
+    .mui-btn.flash {
+      background: #00695c;
+      color: #ffffff;
+      box-shadow: 0 2px 6px rgba(0, 105, 92, 0.35);
+    }
+
+    .mui-flash-section {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 6px;
+      padding: 4px 0 2px;
+    }
+
+    .mui-flash-title {
+      font-size: 0.84rem;
+      font-weight: 600;
+      color: #0f172a;
+      margin: 0;
+    }
+
+    .mui-flash-sub {
+      font-size: 0.72rem;
+      color: #475569;
+      margin: 0;
+      line-height: 1.4;
+    }
+
+    .mui-dl-caption {
+      font-size: 0.7rem;
+      color: #64748b;
+      margin: 2px 0 0;
+    }
+
+    .mui-input {
+      border: 1px solid #cbd5e1;
+      border-radius: 4px;
+      padding: 7px 10px;
+      min-width: 155px;
+      background: #ffffff;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .mui-input-label {
+      font-size: 0.64rem;
+      color: #64748b;
+    }
+
+    .mui-input-val {
+      font-family: var(--font-mono);
+      font-size: 0.76rem;
+      color: #0f172a;
+    }
+
+    .mui-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 7px 12px;
+    }
+
+    .mui-check {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 0.75rem;
+      color: #1e293b;
+    }
+
+    .mui-box {
+      width: 14px;
+      height: 14px;
+      border-radius: 3px;
+      border: 1.5px solid #64748b;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.62rem;
+      color: #ffffff;
+      flex-shrink: 0;
+    }
+
+    .mui-box.on {
+      background: #3f51b5;
+      border-color: #3f51b5;
+    }
+
+    .mui-radio {
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      border: 1.5px solid #64748b;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .mui-radio.on {
+      border-color: #3f51b5;
+    }
+
+    .mui-radio.on::after {
+      content: '';
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #3f51b5;
+    }
+
+    .mui-textarea {
+      border: 1.5px solid #3f51b5;
+      border-radius: 4px;
+      padding: 10px 12px;
+      font-family: var(--font-mono);
+      font-size: 0.74rem;
+      line-height: 1.6;
+      background: #f8fafc;
+      color: #0f172a;
+      margin: 0;
+      overflow-x: auto;
+    }
+
+    .mui-log {
+      border: 1px solid #cbd5e1;
+      border-radius: 4px;
+      padding: 10px 12px;
+      font-family: var(--font-mono);
+      font-size: 0.7rem;
+      line-height: 1.55;
+      background: #f8fafc;
+      color: #1e293b;
+      margin: 0;
+      overflow-x: auto;
+    }
+
+    .stage-footer {
+      padding: 16px 18px 18px;
+      border-top: 1px solid var(--border);
+      background: #0a0a0e;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .stage-desc {
+      margin: 0;
+      font-size: 0.9rem;
+      color: var(--text);
+    }
+
+    .stage-snippet {
+      margin: 0;
+      padding: 10px 14px;
+      border-radius: var(--radius-sm);
+      background: #060608;
+      border: 1px solid var(--border);
+      font-family: var(--font-mono);
+      font-size: 0.76rem;
+      color: var(--cyan);
+      overflow-x: auto;
+      line-height: 1.55;
+    }
+
+    /* Bento Grid Artifacts & Features */
+    .bento-grid {
+      display: grid;
+      grid-template-columns: repeat(12, minmax(0, 1fr));
+      gap: 16px;
+    }
+
+    .bento-card {
+      position: relative;
+      padding: 22px;
+      border-radius: var(--radius-lg);
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      transition: border-color 0.18s ease, background 0.18s ease, transform 0.18s ease;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 14px;
+    }
+
+    .bento-card:hover {
+      border-color: rgba(99, 102, 241, 0.42);
+      background: rgba(255, 255, 255, 0.045);
+      transform: translateY(-2px);
+    }
+
+    .bento-featured {
+      background:
+        radial-gradient(ellipse 55% 110% at 95% 0%, rgba(34, 211, 238, 0.15), transparent 65%),
+        radial-gradient(ellipse 45% 90% at 0% 100%, rgba(16, 185, 129, 0.12), transparent 65%),
+        rgba(255, 255, 255, 0.035);
+      border-color: rgba(34, 211, 238, 0.34);
+      padding: 26px;
+    }
+
+    .bento-featured:hover {
+      border-color: rgba(34, 211, 238, 0.58);
+    }
+
+    .featured-layout {
+      display: grid;
+      grid-template-columns: minmax(0, 1.3fr) minmax(0, 0.7fr);
+      gap: 20px;
+      align-items: center;
+    }
+
+    .featured-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      justify-content: flex-end;
+    }
+
+    .featured-pill {
+      font-family: var(--font-mono);
+      font-size: 0.74rem;
+      padding: 6px 11px;
+      border-radius: 8px;
+      background: rgba(9, 9, 11, 0.65);
+      border: 1px solid rgba(34, 211, 238, 0.28);
+      color: #cffafe;
+    }
+
+    .span-6 { grid-column: span 6; }
+    .span-12 { grid-column: span 12; }
+
+    .bento-top {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px 12px;
+    }
+
+    .artifact-name {
+      font-family: var(--font-mono);
+      font-size: 0.95rem;
+      font-weight: 600;
+      color: var(--text);
+    }
+
+    .artifact-tag {
+      font-family: var(--font-mono);
+      font-size: 0.68rem;
+      padding: 3px 8px;
+      border-radius: 999px;
+      border: 1px solid var(--border-strong);
+      color: var(--cyan);
+      background: rgba(34, 211, 238, 0.08);
+      white-space: nowrap;
+    }
+
+    .artifact-tag.config {
+      color: var(--accent-soft);
+      background: rgba(99, 102, 241, 0.1);
+    }
+
+    .artifact-tag.serial {
+      color: #6ee7b7;
+      background: rgba(16, 185, 129, 0.14);
+      border-color: rgba(16, 185, 129, 0.35);
+    }
+
+    .bento-card p {
+      margin: 0;
+      font-size: 0.88rem;
+      color: var(--text-muted);
+    }
+
+    .bento-strip {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 16px;
+      padding: 20px 24px;
+      background: linear-gradient(90deg, rgba(99, 102, 241, 0.08), rgba(34, 211, 238, 0.04));
+      border-color: rgba(99, 102, 241, 0.22);
+    }
+
+    .strip-item strong {
+      display: block;
+      font-size: 0.9rem;
+      color: var(--text);
+      margin-bottom: 3px;
+    }
+
+    .strip-item span {
+      font-size: 0.82rem;
+      color: var(--text-muted);
+    }
+
+    /* Quick Start */
+    .deploy-box {
+      border-radius: var(--radius-lg);
+      background: #0c0c10;
+      border: 1px solid var(--border-strong);
+      overflow: hidden;
+    }
+
+    .deploy-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 12px 16px;
+      background: rgba(255, 255, 255, 0.025);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .deploy-tabs {
+      display: flex;
+      gap: 6px;
+    }
+
+    .tab-btn {
+      padding: 6px 12px;
+      border-radius: 7px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--text-muted);
+      font-family: var(--font-mono);
+      font-size: 0.78rem;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .tab-btn:hover {
+      color: var(--text);
+    }
+
+    .tab-btn.active {
+      background: rgba(99, 102, 241, 0.16);
+      border-color: rgba(99, 102, 241, 0.42);
+      color: #e0e7ff;
+    }
+
+    .deploy-code {
+      margin: 0;
+      padding: 22px 24px;
+      font-family: var(--font-mono);
+      font-size: 0.86rem;
+      line-height: 1.75;
+      color: #e4e4e7;
+      overflow-x: auto;
+    }
+
+    .deploy-footer {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      padding: 14px 24px;
+      border-top: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.015);
+      font-size: 0.86rem;
+      color: var(--text-muted);
+    }
+
+    .deploy-footer a.url-link {
+      font-family: var(--font-mono);
+      color: var(--cyan);
+      text-decoration: underline;
+      text-underline-offset: 3px;
+    }
+
+    /* Support Banner */
+    .support-card {
+      position: relative;
+      padding: 36px 32px;
+      border-radius: var(--radius-lg);
+      background:
+        radial-gradient(ellipse 60% 90% at 100% 0%, rgba(99, 102, 241, 0.16), transparent 65%),
+        var(--bg-surface);
+      border: 1px solid var(--border-strong);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 24px;
+    }
+
+    .support-copy h2 {
+      margin: 0 0 8px;
+      font-size: 1.45rem;
+      letter-spacing: -0.02em;
+    }
+
+    .support-copy p {
+      margin: 0;
+      color: var(--text-muted);
+      font-size: 0.94rem;
+      max-width: 520px;
+    }
+
+    .support-links {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    /* Footer */
+    .footer {
+      padding: 32px 0 44px;
+      border-top: 1px solid var(--border);
+      color: var(--text-dim);
+      font-size: 0.84rem;
+    }
+
+    .footer-inner {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .footer a {
+      color: var(--text-muted);
+      transition: color 0.15s ease;
+    }
+
+    .footer a:hover {
+      color: var(--text);
+    }
+
+    /* Responsive */
+    @media (max-width: 960px) {
+      .hero-grid {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 36px;
+      }
+
+      .pipeline-grid {
+        grid-template-columns: minmax(0, 1fr);
+      }
+
+      .step-list {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+
+      .bento-strip,
+      .featured-layout {
+        grid-template-columns: minmax(0, 1fr);
+      }
+
+      .featured-pills {
+        justify-content: flex-start;
+      }
+    }
+
+    @media (max-width: 640px) {
+      .container {
+        padding: 0 16px;
+      }
+
+      .nav-links a:not(.nav-github) {
+        display: none;
+      }
+
+      .hero {
+        padding: 44px 0 48px;
+      }
+
+      section.block {
+        padding: 52px 0;
+      }
+
+      .step-list {
+        grid-template-columns: 1fr;
+      }
+
+      .span-6 {
+        grid-column: span 12;
+      }
+
+      .stage-url {
+        display: none;
+      }
+
+      .mui-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+
+      .support-card {
+        padding: 24px 20px;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      html { scroll-behavior: auto; }
+      .log-line { transition: none; }
+      .btn:hover, .bento-card:hover { transform: none; }
+    }
+  </style>
+</head>
+<body>
+  <div class="bg-grid" aria-hidden="true"></div>
+
+  <nav class="nav" aria-label="Primary">
+    <div class="container nav-inner">
+      <a class="brand" href="#hero">
+        <img src="assets/logo-symbol.svg" alt="TasmoCompiler">
+        <span>TasmoCompiler</span>
+        <span class="brand-tag">WEB GUI</span>
+      </a>
+      <div class="nav-links">
+        <a href="#steps">Pipeline</a>
+        <a href="#what-you-get">Web Serial &amp; Output</a>
+        <a href="#get-started">Quick Start</a>
+        <a href="#support">Donate</a>
+        <a class="nav-github" href="https://github.com/benzino77/tasmocompiler" target="_blank" rel="noopener">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0024 12c0-6.63-5.37-12-12-12z"/>
+          </svg>
+          GitHub
+        </a>
+      </div>
+    </div>
+  </nav>
+
+  <main>
+    <section class="hero" id="hero">
+      <div class="container hero-grid">
+        <div>
+          <div class="status-pill">
+            <span class="status-dot" aria-hidden="true"></span>
+            Self-hosted Tasmota Compiler · Web Serial Flash
+          </div>
+          <h1>Build &amp; flash custom Tasmota firmware from your browser.</h1>
+          <p class="hero-sub">
+            No PlatformIO setup, no <code>esptool</code>, no local toolchain. Pick your ESP8266 or ESP32 board, select features, add custom <code>#defines</code>, and <strong>flash straight over USB via Web Serial</strong> or download ready binaries.
+          </p>
+
+          <div class="hero-cmd" role="region" aria-label="Quick Docker run command">
+            <div class="hero-cmd-code">
+              <span class="hero-cmd-prompt">$</span>
+              <span>docker run --rm -p 3000:3000 benzino77/tasmocompiler</span>
+            </div>
+            <button class="copy-btn" type="button" data-copy="docker run --rm -p 3000:3000 benzino77/tasmocompiler">
+              Copy
+            </button>
+          </div>
+
+          <div class="hero-actions">
+            <a class="btn btn-primary" href="https://github.com/benzino77/tasmocompiler" target="_blank" rel="noopener">
+              View on GitHub
+            </a>
+            <a class="btn btn-secondary" href="#steps">Explore the workflow</a>
+            <a class="btn btn-secondary" href="#support">Donate</a>
+          </div>
+
+          <div class="hero-badges">
+            <a class="badge-wrap" href="https://github.com/benzino77/tasmocompiler" target="_blank" rel="noopener" aria-label="GitHub stars">
+              <img src="https://img.shields.io/github/stars/benzino77/tasmocompiler?style=flat-square&logo=github&label=stars&color=6366f1&labelColor=111116" alt="GitHub stars">
+            </a>
+            <a class="badge-wrap" href="https://hub.docker.com/r/benzino77/tasmocompiler" target="_blank" rel="noopener" aria-label="Docker pulls">
+              <img src="https://img.shields.io/docker/pulls/benzino77/tasmocompiler?style=flat-square&logo=docker&logoColor=white&label=docker%20pulls&color=0891b2&labelColor=111116" alt="Docker pulls">
+            </a>
+            <span class="chip-meta">⚡ Web Serial Flash</span>
+          </div>
+        </div>
+
+        <div class="terminal-card" aria-label="Simulated firmware compilation output">
+          <div class="terminal-bar">
+            <div class="window-dots" aria-hidden="true">
+              <span></span><span></span><span></span>
+            </div>
+            <span class="terminal-title">tasmocompiler — build.log</span>
+            <button class="terminal-replay" type="button" id="replay-log">Replay</button>
+          </div>
+          <div class="terminal-body" id="terminal-log">
+            <div class="log-line"><span class="c-prompt">$</span> pio run -e tasmota32-custom</div>
+            <div class="log-line c-dim">Fetching Tasmota source branch ... done</div>
+            <div class="log-line c-dim">Writing platformio_override.ini</div>
+            <div class="log-line c-dim">Writing user_config_override.h</div>
+            <div class="log-line"><span class="c-cyan">CC</span> tasmota_xdrv_01_mqtt.ino.cpp</div>
+            <div class="log-line"><span class="c-cyan">CC</span> tasmota_xsns_05_ds18x20.ino.cpp</div>
+            <div class="log-line"><span class="c-cyan">LD</span> .pio/build/tasmota32/firmware.elf</div>
+            <div class="log-line"><span class="c-amber">MK</span> Building firmware.factory.bin (ESP32 image)</div>
+            <div class="log-line c-ok">[SUCCESS] 4 build artifacts exported</div>
+            <div class="log-line c-cyan">[WEB SERIAL] Ready to flash ESP32 via USB</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="block" id="steps" aria-label="The 6 steps of TasmoCompiler">
+      <div class="container">
+        <div class="section-head">
+          <div>
+            <div class="section-kicker">01 // Build &amp; Flash Pipeline</div>
+            <h2>From source to flashed device in 6 steps</h2>
+          </div>
+          <span class="section-hint">Use ← / → or keys 1–6</span>
+        </div>
+
+        <div class="pipeline-grid">
+          <div class="step-list" role="tablist" aria-label="Compilation steps" id="step-list"></div>
+
+          <div class="stage-frame">
+            <div class="stage-chrome">
+              <div class="window-dots" aria-hidden="true">
+                <span></span><span></span><span></span>
+              </div>
+              <div class="stage-url">localhost:3000</div>
+              <div class="stage-controls">
+                <span class="stage-counter" id="stage-counter">01 / 06</span>
+                <button class="icon-btn" type="button" id="prev-step" aria-label="Previous step">&lsaquo;</button>
+                <button class="icon-btn" type="button" id="next-step" aria-label="Next step">&rsaquo;</button>
+              </div>
+            </div>
+            <div class="stage-viewport">
+              <div class="app-mock" id="stage-mock" aria-live="polite"></div>
+            </div>
+            <div class="stage-footer">
+              <p class="stage-desc" id="stage-desc"></p>
+              <pre class="stage-snippet" id="stage-snippet"></pre>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="block" id="what-you-get">
+      <div class="container">
+        <div class="section-head">
+          <div>
+            <div class="section-kicker">02 // Web Serial &amp; Build Output</div>
+            <h2>Flash directly or download every artifact</h2>
+          </div>
+          <span class="section-hint">Zero external flasher · 4 reproducible files</span>
+        </div>
+
+        <div class="bento-grid">
+          <article class="bento-card bento-featured span-12">
+            <div class="featured-layout">
+              <div>
+                <div class="bento-top" style="margin-bottom: 10px;">
+                  <span class="artifact-name" style="font-size: 1.08rem;">Direct Flashing via Web Serial</span>
+                  <span class="artifact-tag serial">IN-BROWSER USB FLASH</span>
+                </div>
+                <p style="font-size: 0.94rem; color: #d4d4d8;">
+                  No need to install <code>esptool</code> or third-party flashers. Connect your ESP8266 or ESP32 via USB and flash your freshly compiled firmware directly from TasmoCompiler in Chrome or Edge — right after compilation finishes.
+                </p>
+              </div>
+              <div class="featured-pills">
+                <span class="featured-pill">ESP8266 &amp; ESP32</span>
+                <span class="featured-pill">USB Serial Port</span>
+                <span class="featured-pill">Chrome / Edge</span>
+                <span class="featured-pill">No esptool needed</span>
+              </div>
+            </div>
+          </article>
+
+          <article class="bento-card span-6">
+            <div class="bento-top">
+              <span class="artifact-name">firmware.bin</span>
+              <span class="artifact-tag">BINARY</span>
+            </div>
+            <p>Ready-to-flash raw firmware image for Web Serial flashing, serial tools, or direct OTA updates.</p>
+          </article>
+
+          <article class="bento-card span-6">
+            <div class="bento-top">
+              <span class="artifact-name">firmware.factory.bin / .bin.gz</span>
+              <span class="artifact-tag">ESP32 / ESP8266</span>
+            </div>
+            <p>Full factory image (bootloader + partitions + app) for ESP32 boards, or gzip-compressed OTA binary for ESP8266.</p>
+          </article>
+
+          <article class="bento-card span-6">
+            <div class="bento-top">
+              <span class="artifact-name">platformio_override.ini</span>
+              <span class="artifact-tag config">BUILD ENV</span>
+            </div>
+            <p>Exact PlatformIO target board and environment overrides so you can reproduce or version-control your build anytime.</p>
+          </article>
+
+          <article class="bento-card span-6">
+            <div class="bento-top">
+              <span class="artifact-name">user_config_override.h</span>
+              <span class="artifact-tag config">C HEADER</span>
+            </div>
+            <p>All selected WiFi credentials, enabled drivers, language settings, and custom <code>#define</code> flags in one clean header.</p>
+          </article>
+
+          <div class="bento-card span-12 bento-strip">
+            <div class="strip-item">
+              <strong>Zero local toolchain</strong>
+              <span>Everything compiles inside the container — no Python, PlatformIO, or SDK conflicts on your host.</span>
+            </div>
+            <div class="strip-item">
+              <strong>Tailored binaries</strong>
+              <span>Include only the sensors and protocols you need to keep firmware lean and fast.</span>
+            </div>
+            <div class="strip-item">
+              <strong>Self-hosted &amp; private</strong>
+              <span>Your WiFi SSID, passwords, and MQTT credentials never leave your own machine.</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="block" id="get-started">
+      <div class="container">
+        <div class="section-head">
+          <div>
+            <div class="section-kicker">03 // Quick Start</div>
+            <h2>Up and running in one command</h2>
+          </div>
+          <span class="section-hint">Pull the image and open localhost:3000</span>
+        </div>
+
+        <div class="deploy-box">
+          <div class="deploy-header">
+            <div class="deploy-tabs" role="tablist" aria-label="Deployment method">
+              <button class="tab-btn active" type="button" role="tab" aria-selected="true" data-deploy="cli">Docker CLI</button>
+              <button class="tab-btn" type="button" role="tab" aria-selected="false" data-deploy="compose">docker-compose.yml</button>
+            </div>
+            <button class="copy-btn" type="button" id="deploy-copy">Copy</button>
+          </div>
+          <pre class="deploy-code"><code id="deploy-code"></code></pre>
+          <div class="deploy-footer">
+            <span>Then open <a class="url-link" href="http://localhost:3000" target="_blank" rel="noopener">http://localhost:3000</a> in your browser.</span>
+            <a class="btn btn-primary" href="https://github.com/benzino77/tasmocompiler" target="_blank" rel="noopener">Full docs on GitHub</a>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="block" id="support">
+      <div class="container">
+        <div class="support-card">
+          <div class="support-copy">
+            <h2>Support this project</h2>
+            <p>If TasmoCompiler saved you time and PlatformIO headaches, consider supporting its ongoing development.</p>
+          </div>
+          <div class="support-links">
+            <a class="btn btn-primary" href="https://github.com/sponsors/benzino77" target="_blank" rel="noopener">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/>
+              </svg>
+              GitHub Sponsors
+            </a>
+            <a class="btn btn-secondary" href="https://www.paypal.me/tasmocompiler" target="_blank" rel="noopener">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <path d="M7.076 21.337H2.47a.641.641 0 01-.633-.74L4.944 3.72a.77.77 0 01.757-.64h6.727c2.393 0 4.042.548 4.901 1.629.78.983.997 2.26.645 3.797-.026.115-.056.233-.09.354-.774 2.98-2.802 4.5-6.028 4.5H9.95a.77.77 0 00-.759.648l-.846 5.367-.226 1.434a.64.64 0 01-.632.528h-.411zm12.37-11.24c-.02.086-.044.175-.07.267-.897 3.24-3.133 4.883-6.646 4.883h-1.63a.77.77 0 00-.76.65l-.852 5.402-.08.506a.56.56 0 00.553.647h3.88a.674.674 0 00.665-.568l.027-.142.527-3.344.034-.184a.674.674 0 01.665-.568h.419c2.712 0 4.835-1.102 5.456-4.29.259-1.332.125-2.444-.56-3.226a2.68 2.68 0 00-.628-.533z"/>
+              </svg>
+              PayPal
+            </a>
+            <a class="btn btn-secondary" href="https://ko-fi.com/benzino77" target="_blank" rel="noopener">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <path d="M23.881 8.948c-.773-4.085-4.859-4.593-4.859-4.593H.723c-.604 0-.679.798-.679.798s-.082 7.324-.022 11.822c.164 2.424 2.586 2.672 2.586 2.672s8.267-.023 11.966-.049c2.438-.426 2.683-2.566 2.658-3.734 4.352.24 7.422-2.831 6.649-6.916zm-11.062 3.511c-1.246 1.453-4.011 3.976-4.011 3.976s-.121.119-.31.023c-.076-.057-.108-.09-.108-.09-.443-.441-3.368-3.049-4.034-3.954-.709-.965-1.041-2.7-.091-3.71.951-1.01 3.005-1.086 4.363.407 0 0 1.565-1.782 3.468-.963 1.904.82 1.832 3.011.723 4.311zm6.173.478c-.928.116-1.682.028-1.682.028V7.284h1.77s1.971.551 1.971 2.638c0 1.913-.985 2.667-2.059 3.015z"/>
+              </svg>
+              Ko-fi
+            </a>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="container footer-inner">
+      <span>TasmoCompiler &middot; <a href="https://github.com/benzino77/tasmocompiler/blob/master/LICENSE" target="_blank" rel="noopener">MIT license</a></span>
+      <span>Thanks to <a href="https://github.com/arendst/Tasmota" target="_blank" rel="noopener">Tasmota</a> by Theo Arends &middot; Built by <a href="https://github.com/benzino77" target="_blank" rel="noopener">benzino77</a></span>
+    </div>
+  </footer>
+
+  <script>
+    (function () {
+      const APP_HEADER =
+        '<div class="app-topbar">' +
+          '<span class="app-brand"><img class="app-brand-icon" src="assets/logo-symbol.svg" alt="">TasmoCompiler</span>' +
+          '<span class="app-topbar-right"><span>English</span><span>🌐</span></span>' +
+        '</div>';
+
+      function stepRow(num, label, state) {
+        const icon = state === 'done' ? '✓' : String(num);
+        return '<div class="mui-step ' + (state || '') + '"><span class="mui-badge">' + icon + '</span><span>' + label + '</span></div>';
+      }
+
+      const STEPS = [
+        {
+          num: '01',
+          title: 'Tasmota source code',
+          short: 'Fetch or refresh Tasmota repo',
+          desc: 'Download or refresh the Tasmota source code — TasmoCompiler fetches the latest repository state automatically.',
+          snippet: '# Fetches latest Tasmota repository inside the container\ngit clone https://github.com/arendst/Tasmota.git',
+          render: () => APP_HEADER +
+            '<div class="app-body">' +
+              stepRow(1, 'Tasmota source code', 'active') +
+              '<div class="mui-panel">' +
+                '<p class="mui-hint">Refresh source code to the latest state or continue straight to configuration.</p>' +
+                '<div class="mui-row">' +
+                  '<span class="mui-btn">Refresh source</span>' +
+                  '<span class="mui-btn">Next</span>' +
+                '</div>' +
+              '</div>' +
+              stepRow(2, 'WiFi configuration') +
+              stepRow(3, 'Select features') +
+              stepRow(4, 'Custom parameters') +
+              stepRow(5, 'Select version and compile') +
+            '</div>'
+        },
+        {
+          num: '02',
+          title: 'WiFi & Static IP',
+          short: 'Pre-bake network credentials',
+          desc: 'Set your WiFi credentials and optional static IP — every flashed device boots straight into your network.',
+          snippet: '#define STA_SSID1         "IoT-Network"\n#define WIFI_IP_ADDRESS   "192.168.1.50"',
+          render: () => APP_HEADER +
+            '<div class="app-body">' +
+              stepRow(1, 'Tasmota source code', 'done') +
+              stepRow(2, 'WiFi configuration', 'active') +
+              '<div class="mui-panel">' +
+                '<p class="mui-hint">Enter SSID and password for your WiFi network.</p>' +
+                '<div class="mui-row">' +
+                  '<div class="mui-input"><span class="mui-input-label">WiFi SSID</span><span class="mui-input-val">IoT-Network</span></div>' +
+                  '<div class="mui-input"><span class="mui-input-label">WiFi password</span><span class="mui-input-val">••••••••••••</span></div>' +
+                '</div>' +
+                '<div class="mui-check"><span class="mui-box on">✓</span><span>Static IP (192.168.1.50)</span></div>' +
+                '<div class="mui-row">' +
+                  '<span class="mui-btn outline">Back</span>' +
+                  '<span class="mui-btn outline">Clear</span>' +
+                  '<span class="mui-btn">Next</span>' +
+                '</div>' +
+              '</div>' +
+              stepRow(3, 'Select features') +
+              stepRow(4, 'Custom parameters') +
+              stepRow(5, 'Select version and compile') +
+            '</div>'
+        },
+        {
+          num: '03',
+          title: 'Board & features',
+          short: 'Pick ESP8266/ESP32 & drivers',
+          desc: 'Pick your ESP8266 or ESP32 board and toggle only the features you need, keeping your binary lean.',
+          snippet: 'board = esp32dev  ; ESP8266 / ESP32 / C3 / C6 / S2 / S3\n// +USE_MQTT_TLS  +USE_RULES  +USE_TIMERS  +USE_DISPLAY',
+          render: () => APP_HEADER +
+            '<div class="app-body">' +
+              stepRow(1, 'Tasmota source code', 'done') +
+              stepRow(2, 'WiFi configuration', 'done') +
+              stepRow(3, 'Select features', 'active') +
+              '<div class="mui-panel">' +
+                '<p class="mui-hint"><strong>Board:</strong> ESP8266 / ESP32 targets</p>' +
+                '<div class="mui-grid">' +
+                  '<span class="mui-check"><span class="mui-radio"></span>ESP8266 Generic</span>' +
+                  '<span class="mui-check"><span class="mui-radio on"></span>ESP32 Generic</span>' +
+                  '<span class="mui-check"><span class="mui-radio"></span>ESP32-C3 / C6</span>' +
+                  '<span class="mui-check"><span class="mui-radio"></span>ESP32-S2 / S3</span>' +
+                  '<span class="mui-check"><span class="mui-radio"></span>Shelly-type</span>' +
+                  '<span class="mui-check"><span class="mui-radio"></span>Wemos / NodeMCU</span>' +
+                '</div>' +
+                '<p class="mui-hint"><strong>Features to include:</strong></p>' +
+                '<div class="mui-grid">' +
+                  '<span class="mui-check"><span class="mui-box on">✓</span>Web interface</span>' +
+                  '<span class="mui-check"><span class="mui-box on">✓</span>Rules</span>' +
+                  '<span class="mui-check"><span class="mui-box on">✓</span>Timers</span>' +
+                  '<span class="mui-check"><span class="mui-box on">✓</span>MQTT over TLS</span>' +
+                  '<span class="mui-check"><span class="mui-box"></span>Displays (I2C/SPI)</span>' +
+                  '<span class="mui-check"><span class="mui-box"></span>Temp/Hum sensors</span>' +
+                '</div>' +
+              '</div>' +
+              stepRow(4, 'Custom parameters') +
+            '</div>'
+        },
+        {
+          num: '04',
+          title: 'Custom #defines',
+          short: 'MQTT, NTP, friendly name',
+          desc: 'Add custom #defines appended to user_config_override.h — MQTT broker, NTP server, friendly name, or GPIO templates.',
+          snippet: '#define MQTT_HOST         "mqtt.yourhost.iot"\n#define FRIENDLY_NAME     "Workshop Relay"',
+          render: () => APP_HEADER +
+            '<div class="app-body">' +
+              stepRow(1, 'Tasmota source code', 'done') +
+              stepRow(2, 'WiFi configuration', 'done') +
+              stepRow(3, 'Select features', 'done') +
+              stepRow(4, 'Custom parameters', 'active') +
+              '<div class="mui-panel">' +
+                '<p class="mui-hint">Included at the end of <code>user_config_override.h</code>:</p>' +
+                '<pre class="mui-textarea">#ifdef MQTT_HOST\n  #undef MQTT_HOST\n#endif\n#define MQTT_HOST       "mqtt.yourhost.iot"\n#define FRIENDLY_NAME   "Workshop Relay"</pre>' +
+                '<div class="mui-row">' +
+                  '<span class="mui-btn outline">Back</span>' +
+                  '<span class="mui-btn">Next</span>' +
+                '</div>' +
+              '</div>' +
+              stepRow(5, 'Select version and compile') +
+            '</div>'
+        },
+        {
+          num: '05',
+          title: 'Version & language',
+          short: 'Release channel & UI locale',
+          desc: 'Select your Tasmota release branch and Web UI language — stable release or development, your call.',
+          snippet: 'branch = latest-stable\n#define MY_LANGUAGE       en_GB',
+          render: () => APP_HEADER +
+            '<div class="app-body">' +
+              stepRow(1, 'Tasmota source code', 'done') +
+              stepRow(2, 'WiFi configuration', 'done') +
+              stepRow(3, 'Select features', 'done') +
+              stepRow(4, 'Custom parameters', 'done') +
+              stepRow(5, 'Select version and compile', 'active') +
+              '<div class="mui-panel">' +
+                '<p class="mui-hint">Select Tasmota version and UI language.</p>' +
+                '<div class="mui-row">' +
+                  '<div class="mui-input"><span class="mui-input-label">Tasmota version</span><span class="mui-input-val">Latest stable ▾</span></div>' +
+                  '<div class="mui-input"><span class="mui-input-label">Tasmota UI language</span><span class="mui-input-val">English ▾</span></div>' +
+                '</div>' +
+                '<div class="mui-row">' +
+                  '<span class="mui-btn outline">Back</span>' +
+                  '<span class="mui-btn">Compile</span>' +
+                '</div>' +
+              '</div>' +
+            '</div>'
+        },
+        {
+          num: '06',
+          title: 'Compile & USB Flash',
+          short: 'Flash via Web Serial or download',
+          desc: 'Watch live build output, flash straight to your board via USB (Web Serial), or download your ESP32 / ESP8266 artifacts.',
+          snippet: '[SUCCESS] firmware.bin · firmware.factory.bin · platformio_override.ini · user_config_override.h',
+          render: () => {
+            const usbIcon = '<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M15 7v4h1v2h-3V5h2l-3-4-3 4h2v8H8v-2.07c.7-.37 1.2-1.08 1.2-1.93 0-1.21-.99-2.2-2.2-2.2S4.8 7.79 4.8 9c0 .85.5 1.56 1.2 1.93V13c0 1.11.89 2 2 2h3v3.05c-.71.37-1.2 1.1-1.2 1.95 0 1.22.99 2.2 2.2 2.2s2.2-.98 2.2-2.2c0-.85-.49-1.58-1.2-1.95V15h3c1.11 0 2-.89 2-2v-2h1V7h-4z"/></svg>';
+            const dlIcon = '<svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M19.35 10.04A7.49 7.49 0 0012 4C9.11 4 6.6 5.64 5.35 8.04A5.994 5.994 0 000 14c0 3.31 2.69 6 6 6h13c2.76 0 5-2.24 5-5 0-2.64-2.05-4.78-4.65-4.96zM17 13l-5 5-5-5h3V9h4v4h3z"/></svg>';
+            return APP_HEADER +
+              '<div class="app-body">' +
+                stepRow(5, 'Select version and compile', 'done') +
+                '<div class="mui-panel">' +
+                  '<pre class="mui-log">Environment    Status    Duration\n-------------  --------  ------------\ntasmota32      SUCCESS   00:00:54.120\n=========== 1 succeeded ===========</pre>' +
+                  '<div class="mui-flash-section">' +
+                    '<p class="mui-flash-title">USB installation</p>' +
+                    '<p class="mui-flash-sub">ESP32 Generic (tasmota32) — Tasmota Latest stable</p>' +
+                    '<span class="mui-btn flash">' + usbIcon + ' Flash via USB</span>' +
+                    '<p class="mui-flash-sub">Use a USB data cable, close any serial monitor, and follow your board’s instructions for entering bootloader mode.</p>' +
+                  '</div>' +
+                  '<p class="mui-dl-caption">You can now download custom compiled binary and files used during compilation:</p>' +
+                  '<div class="mui-row">' +
+                    '<span class="mui-btn">firmware.bin ' + dlIcon + '</span>' +
+                    '<span class="mui-btn">firmware.factory.bin ' + dlIcon + '</span>' +
+                    '<span class="mui-btn">platformio_override.ini ' + dlIcon + '</span>' +
+                    '<span class="mui-btn">user_config_override.h ' + dlIcon + '</span>' +
+                  '</div>' +
+                '</div>' +
+              '</div>';
+          }
+        }
+      ];
+
+      const DEPLOY_SNIPPETS = {
+        cli: 'docker pull benzino77/tasmocompiler\ndocker run --rm -p 3000:3000 benzino77/tasmocompiler',
+        compose: 'services:\n  tasmocompiler:\n    image: benzino77/tasmocompiler\n    ports:\n      - "3000:3000"\n    restart: unless-stopped'
+      };
+
+      let currentStep = 0;
+      let currentDeploy = 'cli';
+
+      const stepListEl = document.getElementById('step-list');
+      const stageMock = document.getElementById('stage-mock');
+      const stageDesc = document.getElementById('stage-desc');
+      const stageSnippet = document.getElementById('stage-snippet');
+      const stageCounter = document.getElementById('stage-counter');
+
+      STEPS.forEach((step, idx) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'step-btn';
+        btn.setAttribute('role', 'tab');
+        btn.innerHTML =
+          '<span class="step-num">' + step.num + '</span>' +
+          '<span><span class="step-title">' + step.title + '</span>' +
+          '<span class="step-short">' + step.short + '</span></span>';
+        btn.addEventListener('click', () => setStep(idx));
+        stepListEl.appendChild(btn);
+      });
+
+      const stepButtons = Array.from(stepListEl.querySelectorAll('.step-btn'));
+
+      function setStep(index) {
+        currentStep = (index + STEPS.length) % STEPS.length;
+        const step = STEPS[currentStep];
+
+        stepButtons.forEach((btn, i) => {
+          const active = i === currentStep;
+          btn.classList.toggle('active', active);
+          btn.setAttribute('aria-selected', active ? 'true' : 'false');
+        });
+
+        stageMock.innerHTML = step.render();
+        stageDesc.textContent = step.desc;
+        stageSnippet.textContent = step.snippet;
+        stageCounter.textContent = step.num + ' / 06';
+      }
+
+      document.getElementById('prev-step').addEventListener('click', () => setStep(currentStep - 1));
+      document.getElementById('next-step').addEventListener('click', () => setStep(currentStep + 1));
+
+      let touchStartX = null;
+      stageMock.addEventListener('touchstart', (e) => {
+        touchStartX = e.changedTouches[0].clientX;
+      }, { passive: true });
+      stageMock.addEventListener('touchend', (e) => {
+        if (touchStartX === null) return;
+        const dx = e.changedTouches[0].clientX - touchStartX;
+        touchStartX = null;
+        if (Math.abs(dx) > 40) setStep(dx < 0 ? currentStep + 1 : currentStep - 1);
+      }, { passive: true });
+
+      document.addEventListener('keydown', (e) => {
+        if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
+        if (e.key === 'ArrowRight') setStep(currentStep + 1);
+        else if (e.key === 'ArrowLeft') setStep(currentStep - 1);
+        else if (e.key >= '1' && e.key <= '6') setStep(Number(e.key) - 1);
+      });
+
+      const deployCodeEl = document.getElementById('deploy-code');
+      const deployCopyBtn = document.getElementById('deploy-copy');
+      const deployTabBtns = Array.from(document.querySelectorAll('[data-deploy]'));
+
+      function setDeploy(mode) {
+        currentDeploy = mode;
+        deployCodeEl.textContent = DEPLOY_SNIPPETS[mode];
+        deployTabBtns.forEach((btn) => {
+          const active = btn.dataset.deploy === mode;
+          btn.classList.toggle('active', active);
+          btn.setAttribute('aria-selected', active ? 'true' : 'false');
+        });
+      }
+
+      deployTabBtns.forEach((btn) => {
+        btn.addEventListener('click', () => setDeploy(btn.dataset.deploy));
+      });
+
+      function bindCopy(btn, getText) {
+        btn.addEventListener('click', () => {
+          const text = getText();
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(text).catch(() => {});
+          }
+          const orig = btn.textContent;
+          btn.textContent = 'Copied!';
+          btn.classList.add('copied');
+          setTimeout(() => {
+            btn.textContent = orig;
+            btn.classList.remove('copied');
+          }, 1400);
+        });
+      }
+
+      document.querySelectorAll('[data-copy]').forEach((btn) => {
+        bindCopy(btn, () => btn.dataset.copy);
+      });
+      bindCopy(deployCopyBtn, () => DEPLOY_SNIPPETS[currentDeploy]);
+
+      const logLines = Array.from(document.querySelectorAll('#terminal-log .log-line'));
+      let logTimers = [];
+
+      function playTerminal() {
+        logTimers.forEach(clearTimeout);
+        logTimers = [];
+        const reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        logLines.forEach((line, i) => {
+          if (reduced) {
+            line.classList.add('visible');
+          } else {
+            line.classList.remove('visible');
+            logTimers.push(setTimeout(() => line.classList.add('visible'), 120 + i * 160));
+          }
+        });
+      }
+
+      document.getElementById('replay-log').addEventListener('click', playTerminal);
+
+      setStep(0);
+      setDeploy('cli');
+      playTerminal();
+    })();
+  </script>
+</body>
+</html>
