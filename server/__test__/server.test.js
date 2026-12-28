@@ -260,3 +260,22 @@ it.each([
   expect(response.text).not.toContain('harmless private fixture marker');
   expect(response.headers['content-disposition']).toBeUndefined();
 });
+
+it('rate-limits download requests with standard headers and returns 429 once exceeded', async () => {
+  const first = await request(server).get('/download/missing.bin').expect(404);
+  expect(first.headers['ratelimit-limit']).toBe('100');
+  const remaining = Number(first.headers['ratelimit-remaining']);
+  expect(Number.isInteger(remaining)).toBe(true);
+  expect(remaining).toBeGreaterThanOrEqual(0);
+  expect(remaining).toBeLessThan(100);
+
+  for (let i = 0; i < remaining; i += 1) {
+    await request(server).get('/download/missing.bin').expect(404);
+  }
+
+  const limited = await request(server).get('/download/missing.bin').expect(429);
+  expect(limited.body).toEqual({
+    ok: false,
+    message: 'Too many download requests, please try again later.',
+  });
+});

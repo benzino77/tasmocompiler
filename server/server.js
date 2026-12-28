@@ -1,4 +1,5 @@
 const express = require('express');
+const { rateLimit } = require('express-rate-limit');
 const path = require('path');
 const _ = require('lodash');
 const debug = require('debug')('server');
@@ -15,6 +16,13 @@ const { tasmotaRepo, userPlatformioOverrideIni, userConfigOvewrite, tasmotaMinim
 
 const staticPath = path.join(__dirname, '../build');
 const compilationJobs = new CompilationJobs();
+const downloadRateLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  limit: 100,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { ok: false, message: 'Too many download requests, please try again later.' },
+});
 
 io.on('connection', (socket) => {
   socket.emit('message', 'Welcome stranger!\n');
@@ -102,7 +110,7 @@ app.post('/api/v1/compile', (req, res) => {
   }
 });
 
-app.get('/download/:fileName', (req, res) => {
+app.get('/download/:fileName', downloadRateLimiter, (req, res) => {
   const { fileName } = req.params;
   // This route accepts one filename, never a decoded path.
   if (fileName === '.' || fileName === '..' || /[/\\\0]/.test(fileName)) {
@@ -124,7 +132,11 @@ app.get('/download/:fileName', (req, res) => {
     return;
   }
 
-  const firmwareFile = path.resolve(tasmotaRepo, `build_output/firmware/${fileName}`);
+  const firmwareDir = path.resolve(tasmotaRepo, 'build_output/firmware');
+  const firmwareFile = path.resolve(firmwareDir, fileName);
+  if (!firmwareFile.startsWith(firmwareDir + path.sep)) {
+    return res.status(400).send({ ok: false, message: 'Invalid download filename.' });
+  }
   res.download(firmwareFile);
 });
 
