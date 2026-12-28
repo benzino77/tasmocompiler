@@ -4,6 +4,9 @@ on:
   schedule:
     - cron: '0 7 * * 0'
 
+permissions:
+  contents: read
+
 jobs:
   run-tests:
     runs-on: ubuntu-24.04
