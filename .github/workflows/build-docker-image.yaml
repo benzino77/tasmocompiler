@@ -16,6 +16,10 @@ on:
     branches:
       - 'development'
 
+permissions:
+  contents: read
+  packages: write
+
 jobs:
   build:
     runs-on: ubuntu-24.04
