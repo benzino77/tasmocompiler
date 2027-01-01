@@ -1,4 +1,4 @@
-const fs = jest.createMockFromModule('fs-extra');
+const fs = {};
 
 let fsStatReject = true;
 let fsRemoveReject = true;
@@ -26,25 +26,28 @@ fs.__setFsRemoveReject = __setFsRemoveReject;
 fs.__setFsWriteFileReject = __setFsWriteFileReject;
 fs.__setRetFsPathExistsSync = __setRetFsPathExistsSync;
 
-fs.stat = jest.fn((path) => {
+fs.stat = vi.fn((path) => {
   if (fsStatReject) {
     return Promise.reject();
   }
   return Promise.resolve();
 });
 
-fs.remove = jest.fn((path) => {
+fs.remove = vi.fn((path) => {
   if (fsRemoveReject) return Promise.reject();
   return Promise.resolve();
 });
 
-fs.pathExistsSync = jest.fn((path) => {
+fs.pathExistsSync = vi.fn((path) => {
   return retFsPathExistsSync;
 });
 
-fs.writeFile = jest.fn((path, data) => {
+fs.writeFile = vi.fn((path, data) => {
   if (fsWriteFileReject) return Promise.reject();
   return Promise.resolve();
 });
+
+fs.writeFileSync = vi.fn();
+fs.readFileSync = vi.fn();
 
 module.exports = fs;

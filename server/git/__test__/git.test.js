@@ -1,15 +1,16 @@
-const fsMock = require('fs-extra');
-const { simpleGit: simpleGitMock } = require('simple-git');
-const git = require('../git');
+const { mockModule, restoreMocks } = require('../../__test__/mockCjs');
 
-const helpersMock = require('../../utils/helpers');
-jest.mock('../../utils/helpers');
+const fsMock = mockModule(__dirname, 'fs-extra', require('../../../__mocks__/fs-extra'));
+const { simpleGit: simpleGitMock } = mockModule(__dirname, 'simple-git', require('../../../__mocks__/simple-git'));
+const helpersMock = mockModule(__dirname, '../../utils/helpers', require('../../utils/__mocks__/helpers'));
+const git = require('../git');
 
 const { githubRepo, tasmotaRepo, minVersion, edgeBranch, maxVersion } = require('../../config/config');
 
 describe('git.js tests', () => {
+  afterAll(() => restoreMocks());
   beforeEach(() => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
     fsMock.__setFsStatReject(false);
     fsMock.__setFsRemoveReject(false);
     simpleGitMock.__setGitIsRepoRet(true);
@@ -333,7 +334,7 @@ describe('git.js tests', () => {
     it('should clone Tasmota repo and return tags when repo is not available locally', async () => {
       // first for isRepoAvailable at the start of cloneRepo
       // second for getRepoTags called at the end of cloneRepo
-      fsMock.stat.mockReturnValueOnce(Promise.reject()).mockReturnValueOnce(Promise.resolve());
+      fsMock.stat.mockRejectedValueOnce(undefined).mockResolvedValueOnce(undefined);
       simpleGitMock.__setGitCloneReject(false);
       helpersMock.__setReturnVersion('100');
       simpleGitMock.__setRepoTags([minVersion, maxVersion]);
@@ -354,7 +355,7 @@ describe('git.js tests', () => {
     it('should clone the repo if there is no repo available', async () => {
       fsMock.__setFsStatReject(false);
       // first for isRepoAvailable at the start of pullRepo
-      fsMock.stat.mockReturnValueOnce(Promise.reject());
+      fsMock.stat.mockRejectedValueOnce(undefined);
       simpleGitMock.__setGitTagsReject(false);
       simpleGitMock.__setRepoTags([minVersion, maxVersion]);
       helpersMock.__setReturnVersion('100');

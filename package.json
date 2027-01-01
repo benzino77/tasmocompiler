@@ -29,7 +29,7 @@
     "start": "vite",
     "build": "vite build",
     "test": "vitest run",
-    "testbackend": "jest --config jest.config.js",
+    "testbackend": "vitest run --config vitest.backend.config.mjs",
     "testsmoke": "node scripts/smoke-test.js",
     "startdev": "concurrently --kill-others \"PORT=3001 DEBUG=\"server,git,compile\" nodemon server/app.js\" \"npm start\"",
     "test:watch": "vitest"
@@ -38,8 +38,8 @@
     "@testing-library/jest-dom": "^6.9.1",
     "@testing-library/react": "^16.3.3",
     "@vitejs/plugin-react": "^6.3.0",
+    "@vitest/coverage-v8": "^5.1.1",
     "concurrently": "^9.2.5",
-    "jest": "^30.5.2",
     "jsdom": "^31.0.1",
     "msw": "^3.0.7",
     "nodemon": "3.1.11",

@@ -1,7 +1,10 @@
 const { EventEmitter } = require('node:events');
+const { mockModule, restoreMocks } = require('../../__test__/mockCjs');
 
-jest.mock('../compile', () => ({ compileCode: jest.fn() }));
+mockModule(__dirname, '../compile', { compileCode: vi.fn() });
 const { CompilationJobs, MAX_LOG_BYTES, BATCH_CHARS } = require('../jobs');
+
+afterAll(() => restoreMocks());
 
 class Client extends EventEmitter {
   constructor() {
@@ -38,7 +41,7 @@ let signal;
 let resolveRun;
 
 async function tick(ms = 0) {
-  await jest.advanceTimersByTimeAsync(ms);
+  await vi.advanceTimersByTimeAsync(ms);
 }
 function ack(packet) {
   const { payload } = packet;
@@ -60,7 +63,7 @@ async function drain(clientToDrain = client) {
 }
 
 beforeEach(async () => {
-  jest.useFakeTimers();
+  vi.useFakeTimers();
   client = new Client();
   manager = new CompilationJobs({
     run: (output, data, options) => {
@@ -75,7 +78,7 @@ beforeEach(async () => {
 afterEach(async () => {
   resolveRun?.();
   await manager.dispose();
-  jest.useRealTimers();
+  vi.useRealTimers();
 });
 
 it('delivers a 300 KiB burst in ordered bounded packets and removes the log only after final ACK', async () => {
@@ -263,7 +266,7 @@ it('expires flash bytes independently after the completion ACK', async () => {
   expect(manager.getFlashImage(identity.jobId, identity.ownerToken)).toEqual(flashImage.bytes);
   await tick(1);
   expect(manager.getFlashImage(identity.jobId, identity.ownerToken)).toBeUndefined();
-  expect(jest.getTimerCount()).toBe(0);
+  expect(vi.getTimerCount()).toBe(0);
 });
 
 it('clears retained flash bytes on disposal', async () => {
@@ -272,7 +275,7 @@ it('clears retained flash bytes on disposal', async () => {
   expect(manager.getFlashImage(identity.jobId, identity.ownerToken)).toEqual(flashImage.bytes);
   await manager.dispose();
   expect(manager.getFlashImage(identity.jobId, identity.ownerToken)).toBeUndefined();
-  expect(jest.getTimerCount()).toBe(0);
+  expect(vi.getTimerCount()).toBe(0);
 });
 
 it('does not reuse a completed job ID while its flash image is retained', async () => {

@@ -1,18 +1,18 @@
-const fsMock = require('fs-extra');
 const { createHash } = require('node:crypto');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { EventEmitter } = require('node:events');
 const { PassThrough } = require('node:stream');
+const { mockModule, restoreMocks } = require('../../__test__/mockCjs');
+const actualConfig = require('../../config/config');
 const mockRepo = fs.mkdtempSync(path.join(os.tmpdir(), 'tasmocompiler-image-'));
-jest.mock('../../config/config', () => ({ ...jest.requireActual('../../config/config'), tasmotaRepo: mockRepo }));
-jest.mock('../../git/git', () => ({ switchToBranch: jest.fn() }));
-jest.mock('node:child_process', () => ({ spawn: jest.fn() }));
+const fsMock = mockModule(__dirname, 'fs-extra', require('../../../__mocks__/fs-extra'));
+mockModule(__dirname, '../../config/config', { ...actualConfig, tasmotaRepo: mockRepo });
+const { switchToBranch } = mockModule(__dirname, '../../git/git', { switchToBranch: vi.fn() });
+const { spawn } = mockModule(__dirname, 'node:child_process', { spawn: vi.fn() });
 
 const { compileCode } = require('../compile');
-const { switchToBranch } = require('../../git/git');
-const { spawn } = require('node:child_process');
 const { minVersion, userConfigOvewrite } = require('../../config/config');
 
 const testData = {
@@ -23,10 +23,13 @@ const testData = {
 };
 
 const socket = {
-  emit: jest.fn(),
+  emit: vi.fn(),
 };
 
-afterAll(() => fs.rmSync(mockRepo, { recursive: true, force: true }));
+afterAll(() => {
+  restoreMocks();
+  fs.rmSync(mockRepo, { recursive: true, force: true });
+});
 
 const firmwareDir = path.join(mockRepo, 'build_output', 'firmware');
 
@@ -124,7 +127,7 @@ function mockBuild(write, code = 0) {
 describe('compile.js test', () => {
   describe('testing compileCode', () => {
     beforeEach(() => {
-      jest.clearAllMocks();
+      vi.clearAllMocks();
       switchToBranch.mockResolvedValue(minVersion);
       fsMock.__setRetFsPathExistsSync(false);
       fsMock.__setFsWriteFileReject(false);
@@ -154,7 +157,7 @@ describe('compile.js test', () => {
 
 describe('job flash snapshot', () => {
   beforeEach(() => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
     fs.rmSync(firmwareDir, { recursive: true, force: true });
     fs.rmSync(path.join(mockRepo, '.pio'), { recursive: true, force: true });
     fs.mkdirSync(firmwareDir, { recursive: true });

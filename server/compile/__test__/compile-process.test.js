@@ -1,14 +1,16 @@
 const { EventEmitter } = require('node:events');
 const { PassThrough } = require('node:stream');
-const fs = require('fs-extra');
-const { spawn } = require('node:child_process');
-const { switchToBranch } = require('../../git/git');
+const { spawn: realSpawn } = require('node:child_process');
+const realFs = require('node:fs');
+const { mockModule, restoreMocks } = require('../../__test__/mockCjs');
+
+const fs = mockModule(__dirname, 'fs-extra', require('../../../__mocks__/fs-extra'));
+const { switchToBranch } = mockModule(__dirname, '../../git/git', { switchToBranch: vi.fn() });
+const { spawn } = mockModule(__dirname, 'node:child_process', { spawn: vi.fn() });
 const { compileCode } = require('../compile');
 const { minVersion, tasmotaRepo } = require('../../config/config');
 
-jest.mock('fs-extra');
-jest.mock('../../git/git', () => ({ switchToBranch: jest.fn() }));
-jest.mock('node:child_process', () => ({ spawn: jest.fn() }));
+afterAll(() => restoreMocks());
 
 const data = {
   version: { tasmotaVersion: minVersion }, network: {},
@@ -18,7 +20,7 @@ const data = {
 let child;
 let socket;
 beforeEach(() => {
-  jest.clearAllMocks();
+  vi.clearAllMocks();
   switchToBranch.mockResolvedValue(minVersion);
   fs.__setRetFsPathExistsSync(false);
   fs.__setFsWriteFileReject(false);
@@ -27,11 +29,11 @@ beforeEach(() => {
   child.stdout = new PassThrough();
   child.stderr = new PassThrough();
   spawn.mockReturnValue(child);
-  socket = { emit: jest.fn() };
+  socket = { emit: vi.fn() };
 });
 afterEach(() => {
-  jest.restoreAllMocks();
-  jest.useRealTimers();
+  vi.restoreAllMocks();
+  vi.useRealTimers();
 });
 const completions = () => socket.emit.mock.calls.filter(([event]) => event === 'finished');
 const messages = () => socket.emit.mock.calls.filter(([event]) => event === 'message').map(([, message]) => String(message)).join('');
@@ -149,26 +151,26 @@ it('waits for a pending file write before cancelling and skips remaining prepara
 
 const posixIt = process.platform === 'win32' ? it.skip : it;
 posixIt('holds cancellation until stubborn descendants receive SIGKILL even if the PIO parent closes first', async () => {
-  jest.useFakeTimers();
-  const kill = jest.spyOn(process, 'kill').mockReturnValue(true);
+  vi.useFakeTimers();
+  const kill = vi.spyOn(process, 'kill').mockReturnValue(true);
   const controller = new AbortController();
   const { completion } = await start({ signal: controller.signal });
   controller.abort();
   expect(kill).toHaveBeenCalledWith(-child.pid, 'SIGTERM');
   child.emit('close', 0, null);
   expect(completions()).toHaveLength(0);
-  await jest.advanceTimersByTimeAsync(1999);
+  await vi.advanceTimersByTimeAsync(1999);
   expect(completions()).toHaveLength(0);
-  await jest.advanceTimersByTimeAsync(1);
+  await vi.advanceTimersByTimeAsync(1);
   await completion;
   expect(kill).toHaveBeenCalledWith(-child.pid, 'SIGKILL');
   expect(completions()).toEqual([['finished', { ok: false, cancelled: true }]]);
-  expect(jest.getTimerCount()).toBe(0);
+  expect(vi.getTimerCount()).toBe(0);
 });
 
 posixIt('completes promptly when the entire process group exits on SIGTERM', async () => {
-  jest.useFakeTimers();
-  const kill = jest.spyOn(process, 'kill').mockImplementation((pid, name) => {
+  vi.useFakeTimers();
+  const kill = vi.spyOn(process, 'kill').mockImplementation((pid, name) => {
     if (name === 0) throw Object.assign(new Error('No process group'), { code: 'ESRCH' });
     return true;
   });
@@ -181,11 +183,11 @@ posixIt('completes promptly when the entire process group exits on SIGTERM', asy
   expect(messages()).toContain('Stopping toolchain\n');
   expect(completions()).toEqual([['finished', { ok: false, cancelled: true }]]);
   expect(kill).not.toHaveBeenCalledWith(-child.pid, 'SIGKILL');
-  expect(jest.getTimerCount()).toBe(0);
+  expect(vi.getTimerCount()).toBe(0);
 });
 
 posixIt('does not signal a reused PID after successful completion', async () => {
-  const kill = jest.spyOn(process, 'kill').mockReturnValue(true);
+  const kill = vi.spyOn(process, 'kill').mockReturnValue(true);
   const controller = new AbortController();
   const { completion } = await start({ signal: controller.signal });
   child.emit('close', 0, null);
@@ -197,8 +199,6 @@ posixIt('does not signal a reused PID after successful completion', async () => 
 
 const linuxIt = process.platform === 'linux' ? it : it.skip;
 linuxIt('terminates a real process group when its parent exits before a SIGTERM-resistant child', async () => {
-  const { spawn: realSpawn } = jest.requireActual('node:child_process');
-  const realFs = jest.requireActual('node:fs');
   const { once } = require('node:events');
   let actualChild;
   let descendantPid;

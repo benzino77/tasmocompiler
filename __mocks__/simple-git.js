@@ -55,43 +55,43 @@ function __setGitCheckoutReject(reject) {
 }
 
 const gitObject = {
-  checkIsRepo: jest.fn(() => Promise.resolve(gitIsRepoRet)),
-  tags: jest.fn(() => {
+  checkIsRepo: vi.fn(() => Promise.resolve(gitIsRepoRet)),
+  tags: vi.fn(() => {
     if (gitTagsReject) return Promise.reject(new Error('Test'));
     return Promise.resolve({ all: retTags });
   }),
-  clone: jest.fn((source, dest) => {
+  clone: vi.fn((source, dest) => {
     if (gitCloneReject) return Promise.reject(new Error('Test'));
 
     return Promise.resolve();
   }),
-  pull: jest.fn(() => {
+  pull: vi.fn(() => {
     if (gitPullReject) return Promise.reject(new Error('Test'));
     return Promise.resolve();
   }),
-  reset: jest.fn((type) => {
+  reset: vi.fn((type) => {
     if (gitResetReject) return Promise.reject(new Error('Test'));
     return Promise.resolve();
   }),
-  clean: jest.fn((opts) => {
+  clean: vi.fn((opts) => {
     if (gitCleanReject) return Promise.reject(new Error('Test'));
     return Promise.resolve();
   }),
-  branchLocal: jest.fn(() => {
+  branchLocal: vi.fn(() => {
     if (gitBranchLocalReject) return Promise.reject(new Error('Test'));
     return Promise.resolve({ branches: retLocalBranches });
   }),
-  checkoutBranch: jest.fn((remote, local) => {
+  checkoutBranch: vi.fn((remote, local) => {
     if (gitCheckoutBranchReject) return Promise.reject(new Error('Test'));
     return Promise.resolve();
   }),
-  checkout: jest.fn(() => {
+  checkout: vi.fn(() => {
     if (gitCheckoutReject) return Promise.reject(new Error('Test'));
     return Promise.resolve();
   }),
 };
 
-const git = jest.fn((path) => {
+const git = vi.fn((path) => {
   return gitObject;
 });
 

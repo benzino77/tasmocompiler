@@ -3,27 +3,27 @@ const os = require('node:os');
 const path = require('node:path');
 const request = require('supertest');
 const { io } = require('socket.io-client');
+const { mockModule, restoreMocks } = require('./mockCjs');
 
 const mockWorkdir = fs.mkdtempSync(path.join(os.tmpdir(), 'tasmocompiler-http-'));
-jest.mock('../config/config', () => ({
+mockModule(__dirname, '../config/config', {
   tasmotaRepo: mockWorkdir,
   userPlatformioOverrideIni: `${mockWorkdir}/platformio_override.ini`,
   userConfigOvewrite: `${mockWorkdir}/user_config_override.h`,
   tasmotaMinimalBinary: `${mockWorkdir}/tasmota-minimal.bin.gz`,
-}));
-jest.mock('../git/git', () => ({
-  isGitRepoAvailable: jest.fn(), getRepoTags: jest.fn(), cloneRepo: jest.fn(), pullRepo: jest.fn(),
-}));
-jest.mock('../compile/compile', () => ({ compileCode: jest.fn() }));
-const git = require('../git/git');
-const { compileCode } = require('../compile/compile');
+});
+const git = mockModule(__dirname, '../git/git', {
+  isGitRepoAvailable: vi.fn(), getRepoTags: vi.fn(), cloneRepo: vi.fn(), pullRepo: vi.fn(),
+});
+const { compileCode } = mockModule(__dirname, '../compile/compile', { compileCode: vi.fn() });
 const { server, compilationJobs } = require('../server');
 const invalidBody = { ok: false, message: 'Wrong JSON data passed.' };
 
-beforeEach(() => jest.clearAllMocks());
+beforeEach(() => vi.clearAllMocks());
 afterAll(() => {
   server.closeAllConnections();
   server.close();
+  restoreMocks();
   fs.rmSync(mockWorkdir, { recursive: true, force: true });
 });
 
@@ -155,7 +155,7 @@ it('keeps a 300 KiB burst with its owner, rejects a second compilation and resum
       if (autoAck) ack({ offset: log.length });
       else { acknowledgeFirst = ack; resolve(packet); }
     }));
-    const stolen = jest.fn();
+    const stolen = vi.fn();
     stranger.on('compile:batch', stolen);
     stranger.on('compile:finished', stolen);
     compileCode.mockImplementationOnce(sink => {

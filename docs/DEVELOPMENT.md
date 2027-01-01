@@ -25,14 +25,13 @@ Client environment variables are public; do not put credentials in them.
 
 ```sh
 npm test
-npm run testbackend -- --runInBand
+npm run testbackend
 npm run build
 npm run testsmoke
 npm audit
 ```
 
-Frontend tests use Vitest; `npm run test:watch` enables interactive testing.
-Backend tests use Jest. The production build is written to `build`.
+Frontend and backend tests both use Vitest; `npm run test:watch` enables interactive frontend testing. The production build is written to `build`.
 
 The smoke check requires Git and a production build. It uses a temporary Git
 repository and a stand-in `pio` command to exercise the API, compilation process,

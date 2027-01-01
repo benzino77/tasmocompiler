@@ -1,11 +1,11 @@
-const helpers = jest.createMockFromModule('../helpers');
+const helpers = {};
 let version = '100';
 
 function __setReturnVersion(v) {
   version = v;
 }
 
-const getTcVersion = jest.fn(() => {
+const getTcVersion = vi.fn(() => {
   return version;
 });
 
