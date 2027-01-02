@@ -1,6 +1,7 @@
 import Box from '@mui/material/Box';
 import React, { Component } from 'react';
-import { ThemeProvider, createTheme } from '@mui/material/styles';
+import { ThemeProvider, StyledEngineProvider } from '@mui/material/styles';
+import CssBaseline from '@mui/material/CssBaseline';
 import Stepper from '@mui/material/Stepper';
 import io from 'socket.io-client';
 import { CompilationClient, readCompilationSession } from './compilationClient';
@@ -19,7 +20,16 @@ import { allMessages, defaultLanguage } from './locales/languages';
 import { tasmotaGUILanguages } from './components/AppStepper/VersionStep/Variables/Languages';
 import availableFeatures from './components/AppStepper/FeaturesStep/AvailableFeatures';
 
-import { StyledEngineProvider } from '@mui/material/styles';
+import {
+  getAppTheme,
+  readThemeMode,
+  saveThemeMode,
+  isValidThemeMode,
+  getSystemPrefersDark,
+  resolveThemePaletteMode,
+  subscribeSystemTheme,
+  applyDocumentTheme,
+} from './theme';
 
 const browserLanguage = navigator.language.toLocaleLowerCase();
 
@@ -36,17 +46,6 @@ Object.keys(allMessages).some((l) => {
 });
 
 console.log(`TasmoCompiler GUI language set to ${tcGUILanguage}`);
-
-const theme = createTheme({
-  palette: {
-    primary: {
-      main: '#3F51B5',
-    },
-    secondary: {
-      main: '#F50057',
-    },
-  },
-});
 
 class App extends Component {
   constructor(props) {
@@ -65,20 +64,36 @@ class App extends Component {
       version: previousCompilation?.version || {},
       customParams: previousCompilation?.configuration?.customParams || '',
       tcGUILanguage,
+      themeMode: readThemeMode(),
+      systemPrefersDark: getSystemPrefersDark(),
     };
     this.handleNext = this.handleNext.bind(this);
     this.handleBack = this.handleBack.bind(this);
     this.handleCompile = this.handleCompile.bind(this);
     this.changeLanguage = this.changeLanguage.bind(this);
+    this.changeThemeMode = this.changeThemeMode.bind(this);
   }
 
   componentDidMount() {
     this.compilation = new CompilationClient(io(), (update) => this.setState(update));
+    applyDocumentTheme(resolveThemePaletteMode(this.state.themeMode, this.state.systemPrefersDark));
+    this.unsubscribeSystemTheme = subscribeSystemTheme((systemPrefersDark) => {
+      this.setState({ systemPrefersDark });
+    });
 
     this.changeLanguage(this.state.tcGUILanguage);
   }
 
+  componentDidUpdate(_, prevState) {
+    const prevPaletteMode = resolveThemePaletteMode(prevState.themeMode, prevState.systemPrefersDark);
+    const nextPaletteMode = resolveThemePaletteMode(this.state.themeMode, this.state.systemPrefersDark);
+    if (prevPaletteMode !== nextPaletteMode) {
+      applyDocumentTheme(nextPaletteMode);
+    }
+  }
+
   componentWillUnmount() {
+    this.unsubscribeSystemTheme?.();
     this.compilation.dispose();
   }
 
@@ -126,10 +141,29 @@ class App extends Component {
     this.setState({ tcGUILanguage: lang });
   };
 
+  changeThemeMode = (themeMode) => {
+    if (!isValidThemeMode(themeMode)) return;
+    saveThemeMode(themeMode);
+    this.setState({ themeMode });
+  };
+
   render() {
     const {
-      activeStep, tags, compiling, showMessageBox, showDownloadLinks, compileMessages, tcGUILanguage, flashResult, ...other
+      activeStep,
+      tags,
+      compiling,
+      showMessageBox,
+      showDownloadLinks,
+      compileMessages,
+      tcGUILanguage,
+      flashResult,
+      themeMode,
+      systemPrefersDark,
+      ...other
     } = this.state;
+
+    const paletteMode = resolveThemePaletteMode(themeMode, systemPrefersDark);
+    const theme = getAppTheme(paletteMode);
 
     const bnHandlersProps = {
       backHandler: this.handleBack,
@@ -138,10 +172,17 @@ class App extends Component {
 
     return (
       <ThemeProvider theme={theme}>
+        <CssBaseline />
         <StyledEngineProvider injectFirst>
           <IntlProvider locale={tcGUILanguage} messages={allMessages[tcGUILanguage]['source']}>
             <Box sx={styles.root}>
-              <TopAppBar {...this.props} locale={tcGUILanguage} changeLanguage={this.changeLanguage} />
+              <TopAppBar
+                {...this.props}
+                locale={tcGUILanguage}
+                changeLanguage={this.changeLanguage}
+                themeMode={themeMode}
+                changeThemeMode={this.changeThemeMode}
+              />
               <Stepper activeStep={activeStep} orientation='vertical' sx={styles.stepper}>
                 <SourceStep {...this.props} nextHandler={this.handleNext} key={1} />
                 <WifiStep {...this.props} {...bnHandlersProps} key={2} />

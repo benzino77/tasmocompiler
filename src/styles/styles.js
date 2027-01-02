@@ -13,12 +13,51 @@ const styles = {
     width: 24,
     height: 24,
     marginRight: theme.spacing(2),
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
   }),
-  projectPageImg: (theme) => ({
+  projectPageLink: () => ({
+    color: 'inherit',
+    display: 'flex',
+    alignItems: 'center',
+  }),
+  projectPageImg: () => ({
     width: '100%',
     height: '100%',
-    color: theme.palette.background.paper,
-    // filter: 'invert(95%) sepia(100%) saturate(0%) hue-rotate(125deg) brightness(102%) contrast(101%)',
+    color: 'inherit',
+    display: 'block',
+  }),
+  themeToggleGroup: (theme) => ({
+    marginRight: { xs: theme.spacing(1), sm: theme.spacing(2) },
+    padding: '2px',
+    gap: '2px',
+    borderRadius: `${theme.shape.borderRadius}px`,
+    backgroundColor: theme.custom?.togglePillBg || 'rgba(0, 0, 0, 0.16)',
+    border: `1px solid ${theme.custom?.togglePillBorder || 'rgba(255, 255, 255, 0.28)'}`,
+    '& .MuiToggleButtonGroup-grouped': {
+      border: 0,
+      borderRadius: `${theme.shape.borderRadius}px !important`,
+      margin: 0,
+    },
+  }),
+  themeToggleButton: (theme) => ({
+    padding: '4px 6px',
+    minWidth: 0,
+    color: 'inherit',
+    opacity: 0.78,
+    '&:hover': {
+      backgroundColor: 'rgba(255, 255, 255, 0.12)',
+      opacity: 1,
+    },
+    '&.Mui-selected': {
+      color: 'inherit',
+      opacity: 1,
+      backgroundColor: theme.custom?.togglePillActiveBg || 'rgba(255, 255, 255, 0.24)',
+    },
+    '&.Mui-selected:hover': {
+      backgroundColor: theme.custom?.togglePillActiveBg || 'rgba(255, 255, 255, 0.30)',
+    },
   }),
   language: (theme) => ({
     display: 'flex',
@@ -33,7 +72,7 @@ const styles = {
     width: 24,
     borderWidth: 1,
     borderStyle: 'solid',
-    borderColor: theme.palette.primary.dark,
+    borderColor: theme.palette.divider,
   }),
   languageName: (theme) => ({
     marginLeft: theme.spacing(),
@@ -53,7 +92,7 @@ const styles = {
     marginRight: theme.spacing(),
   }),
   buttonProgress: (theme) => ({
-    color: 'default',
+    color: theme.palette.primary.main,
     position: 'absolute',
     top: '50%',
     left: '50%',
@@ -107,6 +146,14 @@ const styles = {
     marginLeft: theme.spacing(3),
     marginTop: 0,
     maxWidth: '80%',
+    ...(theme.custom?.console
+      ? {
+          '& .MuiOutlinedInput-root': {
+            backgroundColor: theme.custom.console.background,
+            color: theme.custom.console.text,
+          },
+        }
+      : {}),
   }),
   inputFont: (theme) => ({
     // display: 'block',
@@ -146,13 +193,17 @@ const styles = {
     position: 'relative',
     borderWidth: 1,
     borderStyle: 'solid',
-    borderColor: theme.palette.primary.dark,
+    borderColor: theme.custom?.donationBorder || theme.palette.primary.dark,
+    backgroundColor: theme.palette.mode === 'dark' ? theme.palette.background.paper : 'transparent',
     borderRadius: `${theme.shape.borderRadius}px`,
   }),
   donationImage: (theme) => ({
     width: 36,
     marginLeft: theme.spacing(1),
     marginRight: theme.spacing(1),
+  }),
+  donationGithubImage: (theme) => ({
+    filter: theme.custom?.githubDonationFilter || 'none',
   }),
   rightIcon: (theme) => ({
     marginLeft: theme.spacing(),

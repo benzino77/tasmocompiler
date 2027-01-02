@@ -37,7 +37,7 @@ class DownloadLinks extends Component {
             <Box component='img' src='img/kofi.svg' alt='ko-fi' sx={styles.donationImage} />
           </a>
           <a href='https://github.com/sponsors/benzino77' target='_blank' rel='noopener noreferrer'>
-            <Box component='img' src='img/github.svg' alt='github sponsor' sx={styles.donationImage} />
+            <Box component='img' src='img/github.svg' alt='github sponsor' sx={[styles.donationImage, styles.donationGithubImage]} />
           </a>
           <a href='https://paypal.me/tasmocompiler' target='_blank' rel='noopener noreferrer'>
             <Box component='img' src='img/paypal.svg' alt='paypal' sx={styles.donationImage} />

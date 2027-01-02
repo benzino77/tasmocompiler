@@ -1,5 +1,9 @@
 {
   "headerProjectGithubPageTooltip": "Project Github page",
+  "headerThemeModeLabel": "Design",
+  "headerThemeSystem": "Systemdesign",
+  "headerThemeLight": "Helles Design",
+  "headerThemeDark": "Dunkles Design",
   "stepSourceTitle": "Tasmota Quellcode",
   "stepSourceDescRefresh": "Du kannst den Quellcode auf die neuste Version aktualisieren oder klick auf Weiter für den nächsten Schritt",
   "stepSourceDescDownload": "Bevor du zum nächsten Schritt übergehst, musst du den Quellcode von Tasmota herunterladen",

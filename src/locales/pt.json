@@ -1,5 +1,9 @@
 {
   "headerProjectGithubPageTooltip": "Project Github page",
+  "headerThemeModeLabel": "Tema",
+  "headerThemeSystem": "Tema do sistema",
+  "headerThemeLight": "Tema claro",
+  "headerThemeDark": "Tema escuro",
   "stepSourceTitle": "Código-fonte Tasmota",
   "stepSourceDescRefresh": "Você pode atualizar o código-fonte para o estado mais recente ou clicar em PRÓXIMO para ir para a próxima etapa",
   "stepSourceDescDownload": "Antes de ir para a próxima etapa, você deve baixar o código-fonte do Tasmota",

@@ -1,5 +1,9 @@
 {
   "headerProjectGithubPageTooltip": "Project Github page",
+  "headerThemeModeLabel": "Thema",
+  "headerThemeSystem": "Systeemthema",
+  "headerThemeLight": "Licht thema",
+  "headerThemeDark": "Donker thema",
   "stepSourceTitle": "Tasmota bron code",
   "stepSourceDescRefresh": "U kan de brondcode vernieuwen naar de laatste versie of klik op volgene voor de volgende stap.",
   "stepSourceDescDownload": "Voor je verder kan gaan moet eerst de Tasmota broncode worden gedownload.",

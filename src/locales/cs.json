@@ -1,5 +1,9 @@
 {
   "headerProjectGithubPageTooltip": "Project Github page",
+  "headerThemeModeLabel": "Motiv",
+  "headerThemeSystem": "Systémový motiv",
+  "headerThemeLight": "Světlý motiv",
+  "headerThemeDark": "Tmavý motiv",
   "stepSourceTitle": "Zdrojový kód Tasmota",
   "stepSourceDescRefresh": "Zdrojový kód můžete aktualizovat na nejnovějšíh verzi nebo přejít na další krok kliknutím na tlačítko DALŠÍ",
   "stepSourceDescDownload": "Než přejdete na další krok, musíte stáhnout zdrojový kód Tasmota",

@@ -11,7 +11,11 @@ import { FormattedMessage, useIntl } from 'react-intl';
 import styles from '../../styles/styles';
 import { flashSerial, hasSupportedFlashLayout } from './serialFlash';
 
-const flashButtonStyles = { bgcolor: '#00695c', color: '#fff', '&:hover': { bgcolor: '#004d40' } };
+const flashButtonStyles = (theme) => ({
+  bgcolor: theme.custom?.flashButton?.main || '#00695c',
+  color: theme.custom?.flashButton?.contrastText || '#fff',
+  '&:hover': { bgcolor: theme.custom?.flashButton?.hover || '#004d40' },
+});
 const flashErrors = new Set(['flashMismatch', 'flashCapacityUnknown', 'flashCapacitySmall', 'flashProtected', 'flashResetFailed']);
 
 function preventUnload(event) {
