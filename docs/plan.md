@@ -188,6 +188,60 @@ Updated these resolved direct dependency versions:
   On Node 22.23.5, 83 frontend tests, 148 backend tests, the production build,
   and the simulated PlatformIO smoke test passed.
 
+### Follow-up: Multi-stage Docker packaging
+
+- Separated the 8 backend runtime packages (`debug`, `express`,
+  `express-rate-limit`, `fs-extra`, `lodash`, `semver`, `simple-git`,
+  `socket.io`) from the 10 browser-only packages bundled by Vite, moving the
+  latter to `devDependencies` in `package.json` and regenerating
+  `package-lock.json` on Node 22.23.5 with no version or integrity changes.
+- Replaced the single-stage `Dockerfile` and post-build `npm uninstall` with a
+  3-stage build (`frontend-build` on `$BUILDPLATFORM`, `backend-deps` running
+  `npm ci --omit=dev`, and `runtime` on `node:22-bookworm-slim`).
+- Installed only `ca-certificates`, `git`, `python3` and `python3-venv` with
+  `--no-install-recommends`, installed `uv` and `pioarduino` with
+  `--no-cache-dir`, removed global `nodemon`, set `NODE_ENV=production`, and
+  tightened `.dockerignore` to exclude docs, scripts, tests, mocks and tooling.
+- Added guarded `SIGTERM`/`SIGINT` graceful shutdown handlers to `server/app.js`
+  because `node server/app.js` now runs as PID 1.
+- Reduced the AMD64 image size from `1.08GB` (`tasmocompiler:14.1.0`) to
+  `464MB` (`tasmocompiler:multistage-test`, ~57% smaller). `node_modules`
+  dropped from `218M` to `20M` on disk (`11.1MB` layer); `/home/node/.cache`
+  and `nodemon` are absent; `/tasmocompiler` contains only `build`,
+  `node_modules`, `package.json` and `server` without test/mock directories.
+- Validated on Node 22.23.5: clean offline `npm ci`, 83 frontend tests, 149
+  backend tests, production build, smoke test, and `npm audit` /
+  `npm audit --omit=dev` (0 vulnerabilities).
+- Validated the AMD64 `tasmocompiler:multistage-test` image end-to-end: static
+  frontend and asset MIME types, API version, `repoavailability`,
+  `tasmota-minimal.bin.gz`, path-traversal rejection, HTTPS `git clone` of
+  Tasmota `development`, real ESP8266 (`tasmota`, 130.6s) compilation with all
+  four downloads and flash image, and real ESP32 (`tasmota32`, 329.5s)
+  compilation with `tasmota32.factory.bin` and flash image. Graceful `SIGTERM`
+  shutdown completed in `410ms` with exit code `0`.
+- Note: ARM64 and ARMv7 multi-stage images were subsequently built and
+  verified under QEMU after installing `qemu-user-static`:
+  - `tasmocompiler:multistage-arm64`: `483MB` (down from `1.05GB`, ~54%
+    smaller), built in `272.7s` with `frontend-build` served from cache via
+    `--platform=$BUILDPLATFORM`. Verified `aarch64`, `node v22.24.0`, `git
+    2.39.5`, `Python 3.11.2`, `PlatformIO Core 6.2.2`, `uv 0.14.0
+    (aarch64-unknown-linux-gnu)`, `ca-certificates.crt`, clean `server/` and
+    absent `nodemon`/`.cache`, static frontend/assets, API version,
+    `repoavailability`, `tasmota-minimal.bin.gz`, traversal rejection (`400`),
+    Socket.IO WebSocket and polling upgrade, and graceful `SIGTERM` shutdown in
+    `279ms` (`ExitCode=0`).
+  - `tasmocompiler:multistage-armv7`: `399MB` (down from `812MB`, ~51%
+    smaller), built in `252.6s` with `frontend-build` served from cache.
+    Verified `armv7l`, `node v22.24.0`, `git 2.39.5`, `Python 3.11.2`,
+    `PlatformIO Core 6.2.2`, `uv 0.14.0 (armv7-unknown-linux-gnueabihf)`,
+    `ca-certificates.crt`, clean `server/` and absent `nodemon`/`.cache`,
+    static frontend/assets, API version, `repoavailability`,
+    `tasmota-minimal.bin.gz`, traversal rejection (`400`), Socket.IO WebSocket
+    and polling upgrade, and graceful `SIGTERM` shutdown in `312ms`
+    (`ExitCode=0`).
+  - Validation limits: native ARM hardware and real firmware compilation on ARM
+    were not executed.
+
 ## Verification recorded during this work
 
 | Change set | Verification |
@@ -256,6 +310,9 @@ Images built locally during this work (not published):
 | `tasmocompiler:stage5-node22` | AMD64 Express/ShellJS migration and download guard; latest test image |
 | `tasmocompiler:stage5-node22-arm64` | ARM64 Stage 5 backend migration; built and smoke-tested under QEMU |
 | `tasmocompiler:stage5-node22-armv7` | ARMv7 Stage 5 backend migration; built and smoke-tested under QEMU |
+| `tasmocompiler:multistage-test` | AMD64 multi-stage Docker build (`464MB`); verified with real ESP8266 and ESP32 builds |
+| `tasmocompiler:multistage-arm64` | ARM64 multi-stage Docker build (`483MB`); verified under QEMU |
+| `tasmocompiler:multistage-armv7` | ARMv7 multi-stage Docker build (`399MB`); verified under QEMU |
 
 ## Future work
 
@@ -274,7 +331,7 @@ ARMv7 retention/deprecation remains a Stage 6 decision.
   patching and validation approach before adopting it.
 - [ ] Avoid Debian Sid; Alpine was set aside because musl compatibility adds
   uncertainty for downloaded firmware toolchains.
-- [ ] Review a multi-stage Docker build and separation of build/runtime
+- [x] Review a multi-stage Docker build and separation of build/runtime
   dependencies to replace the current post-build npm uninstall approach.
 - [ ] Update the Node engine declaration, `.nvmrc`, documentation and Docker
   runtime together; test retained architectures and real firmware workflows.

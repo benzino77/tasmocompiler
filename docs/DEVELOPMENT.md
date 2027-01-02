@@ -61,7 +61,7 @@ or certify a firmware image's boot behavior.
 ## Dependency updates
 
 Keep `package.json` and `package-lock.json` together and run the relevant checks
-after each logical update. Keep the Nodemon pin aligned with the Dockerfile.
+after each logical update.
 See the [modernization plan](plan.md) for dependency constraints, recorded audit
 findings, verification limits and future work. Use `npm audit` for a current
 report; known findings can make it exit nonzero.
